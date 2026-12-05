@@ -31,6 +31,13 @@
       <router-outlet />
     </main>
 
+    <footer class="app-footer">
+      <p>
+        © {{ currentYear }} FusaTour · Desarrollado por
+        <a href="https://osmanjimenez.dev" target="_blank" rel="noopener noreferrer">Osman Jiménez</a>
+      </p>
+    </footer>
+
     <nav class="bottom-nav" [attr.aria-label]="copies.bottomNavLabel">
       <a routerLink="/" [class.active]="view() === 'home'" [attr.aria-label]="copies.nav.home">
         <span class="nav-orb" aria-hidden="true">

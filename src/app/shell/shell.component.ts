@@ -47,6 +47,7 @@ export class ShellComponent implements OnDestroy {
   @ViewChild('storyDialog') storyDialog?: TemplateRef<unknown>;
 
   readonly copies = shellCopies;
+  readonly currentYear = new Date().getFullYear();
   readonly catalogue = signal<Catalogue | null>(null);
   readonly view = signal<ShellView>('home');
   readonly theme = this.preferences.theme;

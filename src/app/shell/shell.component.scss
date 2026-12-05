@@ -309,3 +309,27 @@
     padding-bottom: 0;
   }
 }
+
+.app-footer {
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--rule);
+  padding: 1.15rem clamp(1.15rem, 4vw, 5.5rem);
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--quiet-ink);
+}
+
+.app-footer p {
+  margin: 0;
+}
+
+.app-footer a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.app-footer a:hover {
+  color: var(--terracotta);
+  text-decoration: underline;
+}
