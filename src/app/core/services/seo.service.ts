@@ -23,8 +23,9 @@ export class SeoService {
       ? catalogue?.tags.find((item) => slugify(item.name) === parts[1])
       : undefined;
 
-    const canonicalPath = path.split('?')[0] === '/descubrir' ? '/ranking' : path.split('?')[0] || '/';
-    const url = `https://fusatour.osmanjimenez.dev${canonicalPath}`;
+    const normalizedPath = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+    const canonicalPath = normalizedPath === '/descubrir' ? '/ranking' : normalizedPath;
+    const url = `https://fusatour.osmanjimenez.dev${canonicalPath === '/' ? '/' : canonicalPath + '/'}`;
     const seo = this.resolveCopy(destination, category, tag, canonicalPath);
     const image = destination?.coverImage
       ? `https://fusatour.osmanjimenez.dev/images/${encodeURIComponent(destination.coverImage)}`
