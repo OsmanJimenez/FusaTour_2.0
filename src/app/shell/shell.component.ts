@@ -58,7 +58,7 @@ export class ShellComponent implements OnDestroy {
     .subscribe(() => {
       this.syncView();
       this.seo.update(this.router.url, this.catalogue());
-      if (this.browser) window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (this.browser) window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
 
   constructor() {

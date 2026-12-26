@@ -16,5 +16,11 @@ export const detailCopies = {
   mapDescription: 'Consulta el punto de partida antes de salir.',
   shareCopied: 'Enlace copiado para compartir.',
   shareFallback: 'Copia el enlace desde la barra del navegador.',
+  shareNativeFallback: 'No se completó la acción de compartir. Puedes volver a intentarlo.',
+  mapNativeNotice: 'Los mapas de Google necesitan conexión a internet y solo se cargan cuando los abres.',
+  mapOpenExternal: 'Abrir Google Maps',
+  mapShowEmbedded: 'Mostrar mapa aquí',
+  mapHideEmbedded: 'Ocultar mapa',
+  mapOpenError: 'No se pudo abrir el mapa. Comprueba la conexión y vuelve a intentarlo.',
   mapIframeTitlePrefix: 'Ubicación de ',
 } as const;

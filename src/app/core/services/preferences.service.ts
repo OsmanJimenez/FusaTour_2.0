@@ -6,7 +6,7 @@ export class PreferencesService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly browser = isPlatformBrowser(this.platformId);
 
-  readonly theme = signal<'light' | 'dark'>(this.readStorage('fusatour-theme', 'light') as 'light' | 'dark');
+  readonly theme = signal<'light' | 'dark'>(this.initialTheme());
   readonly fontScale = signal(Number(this.readStorage('fusatour-font-scale', '1')));
 
   init(): void {
@@ -43,6 +43,13 @@ export class PreferencesService {
   private applyFontScale(): void {
     if (!this.browser) return;
     document.documentElement.style.setProperty('--reading-scale', String(this.fontScale()));
+  }
+
+  private initialTheme(): 'light' | 'dark' {
+    const systemDark = this.browser && document.documentElement.classList.contains('native-android') &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const stored = this.readStorage('fusatour-theme', systemDark ? 'dark' : 'light');
+    return stored === 'dark' ? 'dark' : 'light';
   }
 
   private readStorage(key: string, fallback: string): string {

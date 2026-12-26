@@ -3,6 +3,7 @@ import { Component, OnDestroy, PLATFORM_ID, inject, signal } from '@angular/core
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, combineLatest, map } from 'rxjs';
+import { AtralumeButton } from '@osmanjimenez/atralume/button';
 import { AtralumeImageGallery } from '@osmanjimenez/atralume/image-gallery';
 import { AtralumeIcon } from '@osmanjimenez/atralume/icon';
 import { AtralumeIconButton } from '@osmanjimenez/atralume/icon-button';
@@ -13,12 +14,14 @@ import { TourDataService } from '../core/services/tour-data.service';
 import { categoryFor, categoryName, destinationImages, destinationTags } from '../core/utils/destinations';
 import { imageUrl } from '../core/utils/image-url';
 import { categoryLink, tagLink } from '../core/utils/links';
+import { destinationMapUrl, destinationPublicUrl, trustedMapEmbed } from '../core/native/tour-links';
 import { detailCopies } from './detail.copies';
 
 @Component({
   selector: 'app-detail-page',
   imports: [
     CommonModule,
+    AtralumeButton,
     DatePipe,
     DecimalPipe,
     RouterLink,
@@ -42,6 +45,8 @@ export class DetailPage implements OnDestroy {
   readonly catalogue = signal<Catalogue | null>(null);
   readonly destination = signal<Destination | null>(null);
   readonly fontScale = this.preferences.fontScale;
+  readonly nativeAndroid = this.browser && document.documentElement.classList.contains('native-android');
+  readonly embeddedMapVisible = signal(false);
 
   private readonly sub: Subscription;
 
@@ -51,6 +56,7 @@ export class DetailPage implements OnDestroy {
       this.route.paramMap.pipe(map((params) => params.get('slug'))),
     ]).subscribe(([catalogue, slug]) => {
       this.catalogue.set(catalogue);
+      this.embeddedMapVisible.set(false);
       this.destination.set(catalogue.destinations.find((item) => item.slug === slug) ?? null);
     });
   }
@@ -86,7 +92,8 @@ export class DetailPage implements OnDestroy {
   }
 
   safeMap(url: string | null): SafeResourceUrl | null {
-    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
+    const trusted = trustedMapEmbed(url);
+    return trusted ? this.sanitizer.bypassSecurityTrustResourceUrl(trusted) : null;
   }
 
   fontScaleLabel(): string {
@@ -101,9 +108,19 @@ export class DetailPage implements OnDestroy {
     this.preferences.resetFont();
   }
 
-  share(destination: Destination): void {
+  async share(destination: Destination): Promise<void> {
     if (!this.browser) return;
-    const url = `${location.origin}/blog/${destination.slug}`;
+    const url = this.nativeAndroid ? destinationPublicUrl(destination.slug) : `${location.origin}/blog/${destination.slug}`;
+    if (this.nativeAndroid) {
+      try {
+        const { Share } = await import('@capacitor/share');
+        await Share.share({ title: destination.title, text: destination.summary ?? destination.title, url });
+      } catch {
+        // User dismissal is benign; offer the public address if the plugin is unavailable.
+        this.showToast(this.copies.shareNativeFallback);
+      }
+      return;
+    }
     if (navigator.share) {
       navigator.share({ title: destination.title, text: destination.summary ?? destination.title, url }).catch(() => undefined);
       return;
@@ -111,6 +128,15 @@ export class DetailPage implements OnDestroy {
     navigator.clipboard?.writeText(url)
       .then(() => this.showToast(this.copies.shareCopied))
       .catch(() => this.showToast(this.copies.shareFallback));
+  }
+
+  async openMap(destination: Destination): Promise<void> {
+    try {
+      const { Browser } = await import('@capacitor/browser');
+      await Browser.open({ url: destinationMapUrl(destination.title) });
+    } catch {
+      this.showToast(this.copies.mapOpenError);
+    }
   }
 
   private showToast(message: string): void {

@@ -1,0 +1,81 @@
+name: Validate Android APK
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'android/**'
+      - 'scripts/**'
+      - 'capacitor.config.ts'
+      - 'angular.json'
+      - 'tsconfig*.json'
+      - 'package*.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      NG_CLI_ANALYTICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install fixed Android SDK tools
+        shell: bash
+        run: |
+          sdk="$RUNNER_TEMP/fusatour-android-sdk"
+          mkdir -p "$sdk/cmdline-tools" "$RUNNER_TEMP/fusatour-tools"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/fusatour-tools/cmdline.zip"
+          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $RUNNER_TEMP/fusatour-tools/cmdline.zip" | sha1sum -c -
+          unzip -q "$RUNNER_TEMP/fusatour-tools/cmdline.zip" -d "$RUNNER_TEMP/fusatour-tools"
+          mv "$RUNNER_TEMP/fusatour-tools/cmdline-tools" "$sdk/cmdline-tools/19.0"
+          set +o pipefail
+          yes | "$sdk/cmdline-tools/19.0/bin/sdkmanager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;36.0.0'
+          set -o pipefail
+          test -f "$sdk/platforms/android-37.0/android.jar"
+          test -x "$sdk/build-tools/36.0.0/aapt"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+      - name: Validate original web app and unit tests
+        run: |
+          npm ci --no-audit --no-fund
+          npm test -- --watch=false
+          npm run build
+          test -f dist/fusatour/browser/sitemap.xml
+      - name: Build debug APK and Android instrumentation APK
+        run: |
+          npm run android:sync
+          (cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
+      - name: Inspect debug APK
+        shell: bash
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | tee /tmp/fusatour-apk-badging.txt
+          grep -q "package: name='dev.osmanjimenez.fusatour'" /tmp/fusatour-apk-badging.txt
+          grep -q "targetSdkVersion:'37'" /tmp/fusatour-apk-badging.txt
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fusatour-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 3
+          if-no-files-found: error

@@ -87,12 +87,26 @@
           <h2 id="map-title">{{ copies.mapTitle }}</h2>
           <p>{{ copies.mapDescription }}</p>
         </div>
+        @if (nativeAndroid) {
+          <p class="native-map-notice">{{ copies.mapNativeNotice }}</p>
+          <div class="native-map-actions">
+            <button atrButton appearance="filled" type="button" (click)="openMap(destination)">
+              {{ copies.mapOpenExternal }}
+            </button>
+            <button atrButton appearance="outlined" type="button" (click)="embeddedMapVisible.set(!embeddedMapVisible())" [attr.aria-expanded]="embeddedMapVisible()" aria-controls="embedded-map">
+              {{ embeddedMapVisible() ? copies.mapHideEmbedded : copies.mapShowEmbedded }}
+            </button>
+          </div>
+        }
+        @if (!nativeAndroid || embeddedMapVisible()) {
         <iframe
+          id="embedded-map"
           [src]="mapUrl"
           [title]="copies.mapIframeTitlePrefix + destination.title"
           loading="lazy"
           allowfullscreen
         ></iframe>
+        }
       </section>
     }
   </article>
