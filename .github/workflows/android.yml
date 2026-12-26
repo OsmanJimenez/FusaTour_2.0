@@ -12,6 +12,10 @@ on:
       - 'tsconfig*.json'
       - 'package*.json'
       - '.github/workflows/android.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'android/debug-release.json'
   workflow_dispatch:
 
 permissions:
@@ -19,7 +23,7 @@ permissions:
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   apk:
@@ -27,8 +31,16 @@ jobs:
     timeout-minutes: 35
     env:
       NG_CLI_ANALYTICS: 'false'
+    outputs:
+      apk_sha256: ${{ steps.inspect.outputs.sha256 }}
+      runtime_status: ${{ steps.runtime.outputs.status }}
+      runtime_api: ${{ steps.runtime.outputs.api }}
+      runtime_reason: ${{ steps.runtime.outputs.reason }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -38,24 +50,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install fixed Android SDK tools
-        shell: bash
-        run: |
-          sdk="$RUNNER_TEMP/fusatour-android-sdk"
-          mkdir -p "$sdk/cmdline-tools" "$RUNNER_TEMP/fusatour-tools"
-          curl -fsSL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/fusatour-tools/cmdline.zip"
-          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $RUNNER_TEMP/fusatour-tools/cmdline.zip" | sha1sum -c -
-          unzip -q "$RUNNER_TEMP/fusatour-tools/cmdline.zip" -d "$RUNNER_TEMP/fusatour-tools"
-          mv "$RUNNER_TEMP/fusatour-tools/cmdline-tools" "$sdk/cmdline-tools/19.0"
-          set +o pipefail
-          yes | "$sdk/cmdline-tools/19.0/bin/sdkmanager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;36.0.0'
-          set -o pipefail
-          test -f "$sdk/platforms/android-37.0/android.jar"
-          test -x "$sdk/build-tools/36.0.0/aapt"
-          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+        run: bash scripts/install-android-sdk-ci.sh build
       - name: Validate original web app and unit tests
         run: |
           npm ci --no-audit --no-fund
+          node --test scripts/android-debug-release.test.mjs
           npm test -- --watch=false
           npm run build
           test -f dist/fusatour/browser/sitemap.xml
@@ -64,6 +63,7 @@ jobs:
           npm run android:sync
           (cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
       - name: Inspect debug APK
+        id: inspect
         shell: bash
         run: |
           apk=android/app/build/outputs/apk/debug/app-debug.apk
@@ -72,10 +72,74 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | tee /tmp/fusatour-apk-badging.txt
           grep -q "package: name='dev.osmanjimenez.fusatour'" /tmp/fusatour-apk-badging.txt
           grep -q "targetSdkVersion:'37'" /tmp/fusatour-apk-badging.txt
-          sha256sum "$apk"
+          digest=$(sha256sum "$apk" | cut -d' ' -f1)
+          echo "$digest  $apk"
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          # A marker may intentionally remain unchanged across normal future app
+          # version bumps. Require its exact version match only for a release
+          # marker change in a PR or a marker-triggered main build.
+          validate_marker=false
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            validate_marker=true
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            changed=$(git diff --name-only HEAD^1 HEAD -- android/debug-release.json)
+            if [[ -n "$changed" ]]; then validate_marker=true; fi
+          fi
+          echo "release_marker=$validate_marker" >> "$GITHUB_OUTPUT"
+          if [[ "$validate_marker" == true ]]; then
+            node scripts/android-debug-release.mjs inspect "$apk" "$digest"
+          fi
+      - name: Native runtime smoke for release marker
+        id: runtime
+        if: steps.inspect.outputs.release_marker == 'true'
+        run: bash scripts/test-android-debug-emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.inspect.outputs.release_marker == 'true'
+        with:
+          name: fusatour-android-runtime-log
+          path: ${{ runner.temp }}/fusatour-runtime.log
+          retention-days: 3
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: fusatour-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 3
           if-no-files-found: error
+
+  publish-debug:
+    needs: apk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'OsmanJimenez/FusaTour_2.0' && github.event.repository.private == false && needs.apk.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: fusatour-debug-release-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android verification tools
+        run: bash scripts/install-android-sdk-ci.sh verify
+      - uses: actions/download-artifact@v4
+        with:
+          name: fusatour-debug-apk
+          path: ${{ runner.temp }}/fusatour-apk
+      - name: Publish verified temporary debug prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_APK_SHA256: ${{ needs.apk.outputs.apk_sha256 }}
+          CI_ANDROID_RUNTIME_STATUS: ${{ needs.apk.outputs.runtime_status }}
+          CI_ANDROID_RUNTIME_API: ${{ needs.apk.outputs.runtime_api }}
+          CI_ANDROID_RUNTIME_REASON: ${{ needs.apk.outputs.runtime_reason }}
+        run: bash scripts/publish-android-debug.sh
