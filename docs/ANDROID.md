@@ -23,6 +23,36 @@ Salida: `android/app/build/outputs/apk/debug/app-debug.apk`.
 El workflow **Validate Android APK** ejecuta las pruebas y compila un APK debug
 en PRs afectados y manualmente; adjunta el APK como artefacto del workflow,
 no como archivo del repositorio ni como publicación en Play Store.
+
+### Prerelease pública debug temporal
+
+Además del artefacto CI (retención de 3 días), el marcador versionado
+`android/debug-release.json` inicia una prerelease pública **únicamente cuando
+se modifica y se integra en `main`**. Una ejecución manual y los PR normales
+conservan la compilación de verificación, pero nunca publican. Antes de
+publicar se comprueba el APK exacto del trabajo de compilación (SHA-256,
+identidad, versiones, manifest debuggable y firma Android Debug v2).
+La CI intenta ejecutar la prueba instrumentada del catálogo en un emulador
+AOSP API35 (fallback API34), valida el inicio de MainActivity y conserva
+su log. Si la infraestructura no está disponible lo indica explícitamente;
+si una instalación, prueba o inicio reales fallan, bloquea la publicación.
+
+El nombre previsto de la primera prueba es `android-debug-0.1.0-preview.1`,
+con archivos `fusatour-0.1.0-debug.apk` y `SHA256.txt`. Todavía no se afirma
+que estén publicados: la descarga directa se comunica al confirmar la release
+remota. No se marca como latest ni se reutiliza un tag, incluso si corresponde
+a la misma versión. Se crea un borrador, verifica ambos hashes y solo
+entonces publica la prerelease. Si queda un borrador/tag incompleto por un
+fallo externo, el titular debe revisarlo; no se borra ni sobrescribe
+automáticamente. Para otra compilación autorizada, aumenta `preview` y
+sincroniza `versionName/versionCode` del marcador con las versiones de la app.
+
+Las compilaciones debug pueden usar certificados diferentes y **no garantizan
+actualización sobre una instalación previa**. Desinstalar puede borrar las
+preferencias locales. Verifica SHA256.txt antes de instalar. No es una
+release comercial ni una inscripción beta de Google Play; no se configura
+una clave de firma estable.
+
 Este artefacto se firma con certificado de depuración: **no apto para distribuir en Play**.
 
 Para preparar un AAB de lanzamiento: `npm run android:aab` (sin configuración de

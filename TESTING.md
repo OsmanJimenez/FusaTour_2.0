@@ -90,3 +90,34 @@ no implica aprobación de esos requisitos: el mapa necesita red opcional;
 faltan pruebas físicas, evaluación completa de dependencias, benchmark y
 scorecard independiente. No hay certificación 100% offline ni se registró
 ninguna ficha de Store. Aún no se han validado AAB release ni Play Console.
+
+## Preparación de prerelease pública debug (sin publicación en esta revisión)
+
+- Marcador explícito `android/debug-release.json`: preview 1 de versión 0.1.0.
+  Se valida la correspondencia del paquete, versión, manifest debuggable y
+  certificado Android Debug con el APK real de evaluación; en local el SHA-256
+  reproducido fue el indicado arriba y se prepararon APK + SHA256.txt.
+- `node --test scripts/android-debug-release.test.mjs`: **9/9** pruebas en Node,
+  incluidas negativa a identidad/firma/SDK incorrectos, tags/drafts existentes,
+  assets alterados, estados/digests de release y evidencia de ejecución.
+- Se comprobó localmente que el script de publicación rechaza un contexto PR
+  antes de iniciar una operación de red. En una simulación sin llamadas a
+  GitHub, usando el APK real y un CLI de prueba, se validó el orden: registro
+  del tag exacto, borrador prerelease, hashes de ambos assets y publicación;
+  un tag conflictivo fue rechazado sin escribir ningún ref ni release.
+  Eso **no** certifica que exista una prerelease real.
+- El workflow de PR/ejecución manual conserva compilación verificada y token
+  de solo lectura. Solo un push a main que cambie el marcador puede activar
+  el job de publicación, con permiso contents:write aislado.
+- La prueba instrumentada del catálogo se ejecutará en KVM estándar AOSP
+  API35 (o API34 si no está disponible la primera imagen). Se verificó
+  el camino local sin KVM: el script genera status=unavailable y motivo
+  no-kvm, sin pretender una prueba ejecutada. La CI real deberá reportar
+  resultado de emulador o indisponibilidad en sus logs y notas de release.
+  Cualquier fallo tras completar el arranque e intentar instalación/pruebas
+  bloquea la publicación. El smoke instrumentado y aceptación de inicio de
+  MainActivity no sustituyen pruebas de interfaz/hardware físico.
+- El artefacto de distribución será una prerelease debug temporal
+  (no latest, no Play Store, no firma de producción). La ejecución que
+  publique realmente el tag y sus assets es posterior a la aprobación y
+  merge del cambio de marcador. No se agregó APK a Git ni se modificó Store.
