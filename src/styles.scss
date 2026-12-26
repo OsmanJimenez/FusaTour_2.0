@@ -36,3 +36,41 @@ body {
   border: 3px solid #e4ddc8;
   border-radius: 999px;
 }
+
+// Only the Android bundle adds this class. Leave the published website intact.
+:root.native-android {
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+}
+
+:root.native-android * {
+  scrollbar-width: none;
+}
+
+:root.native-android *::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.native-android {
+    scroll-behavior: auto;
+  }
+  :root.native-android *,
+  :root.native-android *::before,
+  :root.native-android *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root.native-android:not(.dark) {
+  // Deeper variants of the same green/turquoise brand colors give mobile text contrast.
+  --moss: #23794a;
+  --terracotta: #087184;
+}
+
+:root.native-android tui-scroll-controls.t-root-scrollbar {
+  display: none !important;
+}

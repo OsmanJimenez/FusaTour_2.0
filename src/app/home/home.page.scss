@@ -324,3 +324,91 @@
     grid-row: span 2;
   }
 }
+
+@media (max-width: 780px) {
+  // The Android home is a compact entry point, not a desktop hero squeezed into a phone.
+  :host-context(:root.native-android) .hero {
+    min-height: auto;
+  }
+
+  :host-context(:root.native-android) .hero-image {
+    min-height: 8rem;
+    height: clamp(8rem, 36vw, 12rem);
+    margin-inline: 0.85rem;
+  }
+
+  :host-context(:root.native-android) .hero-copy {
+    padding: 1.15rem 1.25rem 1.35rem;
+  }
+
+  :host-context(:root.native-android) .hero-copy .route-mark {
+    margin: 0 0 0.65rem;
+  }
+
+  :host-context(:root.native-android) .hero h1 {
+    font-size: clamp(1.8rem, 6.8vw, 2.6rem);
+    line-height: 1.04;
+    max-width: none;
+  }
+
+  :host-context(:root.native-android) .hero-description {
+    font-size: 0.96rem;
+    line-height: 1.55;
+    margin: 0.75rem 0 1rem;
+  }
+
+  :host-context(:root.native-android) .hero-actions {
+    gap: 0.5rem;
+  }
+
+  :host-context(:root.native-android) .hero-actions a,
+  :host-context(:root.native-android) .immersive-chooser button {
+    min-height: 48px;
+  }
+
+  :host-context(:root.native-android) .category-rail {
+    margin-top: 1.2rem;
+  }
+
+  :host-context(:root.native-android) .immersive-section,
+  :host-context(:root.native-android) .home-discoveries {
+    padding-block: 1.5rem;
+    gap: 1rem;
+  }
+
+  :host-context(:root.native-android) .immersive-intro h2,
+  :host-context(:root.native-android) .discoveries-heading h2 {
+    max-width: none;
+    font-size: clamp(1.8rem, 6.5vw, 2.35rem);
+    line-height: 1.05;
+  }
+
+  :host-context(:root.native-android) .immersive-intro > p {
+    margin-block: 0.75rem;
+  }
+}
+
+@media (max-width: 780px) {
+  :host-context(:root.native-android) .immersive-chooser {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+
+  :host-context(:root.native-android) .immersive-chooser button {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+  }
+
+  :host-context(:root.native-android) .immersive-chooser button:first-child {
+    grid-column: 1 / -1;
+  }
+
+  :host-context(:root.native-android) app-panorama-viewer {
+    scroll-margin-top: 3.5rem;
+    scroll-margin-bottom: 5.5rem;
+  }
+}

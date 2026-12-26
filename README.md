@@ -79,8 +79,15 @@ Abre **[http://localhost:4200](http://localhost:4200)** en tu navegador.
 | `npm run build` | Compila el proyecto para producción |
 | `npm run watch` | Compila en modo observador para desarrollo |
 | `npm test` | Ejecuta las pruebas unitarias con Vitest (`ng test`) |
+| `npm run android:sync` | Genera la variante Android local y sincroniza plugins |
+| `npm run android:apk` | Compila un APK debug |
+| `npm run android:aab` | Genera el bundle release sin credenciales añadidas |
 
 ---
+
+## Android (APK de evaluación)
+
+El mismo proyecto genera una app Android local mediante Capacitor 9, sin reemplazar la web SSG. Ejecuta `npm run android:apk` con JDK 21 y SDK Android 37.0. Consulta [compilación, permisos, pruebas y preparación de distribución](docs/ANDROID.md). El [workflow de Android](.github/workflows/android.yml) genera un APK debug como artefacto; no publica en Google Play.
 
 ## Estructura del proyecto
 

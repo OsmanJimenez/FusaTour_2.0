@@ -333,3 +333,18 @@
   color: var(--terracotta);
   text-decoration: underline;
 }
+
+:host-context(:root.native-android) .topbar {
+  height: 3.5rem;
+  min-height: 56px;
+}
+
+:host-context(:root.native-android) .icon-button {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+:host-context(:root.native-android) .bottom-nav a {
+  min-width: 48px;
+  min-height: 48px;
+}
