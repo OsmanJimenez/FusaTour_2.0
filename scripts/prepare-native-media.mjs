@@ -1,6 +1,6 @@
 /** Create an isolated native web root + immutable APK media pack.
  * The original browser preview and project media are never modified. */
-import {cp,lstat,mkdir,readFile,realpath,rename,rm,writeFile,mkdtemp} from 'node:fs/promises';
+import {cp,lstat,mkdir,readFile,realpath,rename,rm,writeFile,mkdtemp,readdir} from 'node:fs/promises';
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {makePack,inspectImages,validateWebPack} from './fusatour-media-pack.mjs';
@@ -13,6 +13,18 @@ const native=join(dist,'fusatour-android');
 const pack=join(root,'.native-media-pack');
 const marker='.fusatour-generated';
 const tag='FusaTour native media split schema 1\n';
+// Hosting crawler/domain files belong to Pages/full preview only, never the native WebView.
+const hostingOnly=new Set(['CNAME','sitemap.xml','robots.txt','.nojekyll']);
+async function webInventory(dir,rel=''){
+ const list=[];
+ for(const e of await readdir(join(dir,rel),{withFileTypes:true})){
+  const path=rel?rel+'/'+e.name:e.name;
+  if(e.isDirectory())list.push(...await webInventory(dir,path));
+  else if(e.isFile())list.push(path);
+  else throw Error('Unexpected native web entry: '+path);
+ }
+ return list.sort();
+}
 async function assertDir(path) {
  const s=await lstat(path);
  if(!s.isDirectory()||s.isSymbolicLink()||await realpath(path)!==resolve(path)) throw Error('Generated path redirected: '+path);
@@ -39,9 +51,16 @@ try {
  if(compiled.packVersion!==manifest.packVersion) throw Error('Built preview media differs from source pack');
  await cp(full,join(webTemp,'browser'),{recursive:true,filter:src=>{
    const rel=src.slice(full.length+1).replaceAll('\\','/');
-   return rel!=='images'&&!rel.startsWith('images/')&&rel!=='assets/taiga-ui/icons'&&!rel.startsWith('assets/taiga-ui/icons/');
+   return !hostingOnly.has(rel)&&rel!=='images'&&!rel.startsWith('images/')&&rel!=='assets/taiga-ui/icons'&&!rel.startsWith('assets/taiga-ui/icons/');
  }});
  await validateWebPack(join(webTemp,'browser'),manifest,join(root,'public/images'),icons.packVersion);
+ const inventory=await webInventory(join(webTemp,'browser'));
+ console.log('Native web runtime inventory ('+inventory.length+' files): '+JSON.stringify(inventory));
+ const unsupported=inventory.filter(name=>!(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(name)&&name.split('/').every(p=>p&&p!=='.'&&p!=='..')&&/\.(?:html|js|mjs|css|json|webmanifest|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|txt|map)$/.test(name)));
+ if(unsupported.length){
+  console.warn('Native web files not compatible with bounded OTA ZIP: '+JSON.stringify(unsupported));
+  if(process.env.PHOTOLAYRA_OTA_ENABLED==='true'||process.env.PHOTOLAYRA_OTA_FIXTURE==='true')throw Error('Unsupported OTA runtime asset; review without relaxing ZIP policy');
+ }
  await writeFile(join(packTemp,marker),tag,{flag:'wx'});
  await writeFile(join(webTemp,marker),tag,{flag:'wx'});
  // Check both replacement permissions before deleting either generated root.
