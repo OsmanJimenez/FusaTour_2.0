@@ -17,8 +17,18 @@ export function assertSvg(bytes,name){
  const xml=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
  // No custom entities, external DTDs, XML stylesheets, or processing instructions.
  if(/<!DOCTYPE|<!ENTITY|<\?(?!xml\s)/i.test(xml))throw Error('Unsafe SVG XML: '+name);
- const doc=parser.parseFromString(xml,'image/svg+xml');
- if(doc.querySelector('parsererror')||doc.documentElement.localName!=='svg'||doc.documentElement.namespaceURI!=='http://www.w3.org/2000/svg')throw Error('Malformed SVG: '+name);
+ let doc=parser.parseFromString(xml,'image/svg+xml');
+ if(doc.querySelector('parsererror')||doc.documentElement.localName!=='svg')throw Error('Malformed SVG: '+name);
+ // The pinned package has exactly one namespace-free inline SVG (ali-pay).
+ // Parse strict XML first, then add the default namespace to an unqualified
+ // root for the validation view only. Keep original bytes for the signed pack.
+ const r=doc.documentElement;
+ if(r.namespaceURI===null&&r.prefix===null&&!r.hasAttribute('xmlns')){
+  const validationXml=xml.replace(/^(\s*(?:<\?xml[^?]*\?>\s*)?)<svg(?=[\s/>])/,'$1<svg xmlns="http://www.w3.org/2000/svg"');
+  if(validationXml===xml)throw Error('Missing SVG root namespace: '+name);
+  doc=parser.parseFromString(validationXml,'image/svg+xml');
+ }
+ if(doc.querySelector('parsererror')||doc.documentElement.localName!=='svg'||doc.documentElement.namespaceURI!=='http://www.w3.org/2000/svg')throw Error('Malformed SVG namespace: '+name);
  for(const el of doc.querySelectorAll('*')){
   if(el.namespaceURI!=='http://www.w3.org/2000/svg'||/^(script|foreignobject|iframe|object|embed|image|a|style|animate|animatetransform|animatemotion|set|discard)$/i.test(el.localName))throw Error('Active SVG element: '+name+' '+el.localName);
   for(const attr of el.attributes){
@@ -26,7 +36,7 @@ export function assertSvg(bytes,name){
    if(attr.namespaceURI==='http://www.w3.org/2000/xmlns/')continue;
    if(key.startsWith('on')||key==='base'||/javascript:|data:|https?:|@import|\\|\/\*/i.test(value))throw Error('Unsafe SVG attr: '+name+' '+key);
    if(key==='href'&&!/^#[A-Za-z0-9_.:-]+$/.test(value))throw Error('External SVG reference: '+name);
-   if(/url\s*\(/i.test(value)&&!/^url\(\s*['"]?#[A-Za-z0-9_.:-]+['"]?\s*\)$/i.test(value))throw Error('Nonlocal SVG URL: '+name);
+   if(/url\s*\(/i.test(value)&&!/^url\(\s*['"]?#[A-Za-z0-9_.:-]+['"]?\s*\)(?:\s+#[0-9a-f]{3,8})?$/i.test(value))throw Error('Nonlocal SVG URL: '+name);
   }
  }
 }
@@ -51,13 +61,15 @@ export function buildIconManifest(entries){
  return {schema:1,packVersion:sha(JSON.stringify(sorted)),entries:sorted};
 }
 export async function inspectIcons(root){
- const entries=[];
+ const entries=[], failures=[];
  for(const file of await scan(root)){
   const path=prefix+file;if(!validIconPath(path))throw Error('Unsafe icon path: '+file);
   const stat=await lstat(join(root,file));if(!stat.isFile()||stat.isSymbolicLink()||stat.size>256*1024)throw Error('Unsafe icon file');
-  const bytes=await readFile(join(root,file));assertSvg(bytes,file);
+  const bytes=await readFile(join(root,file));
+  try{assertSvg(bytes,file);}catch(error){failures.push(String(error.message));continue;}
   entries.push({path,bytes:bytes.length,sha256:sha(bytes),mime:'image/svg+xml'});
  }
+ if(failures.length)throw Error('SVG policy failed for '+failures.length+' icons: '+failures.slice(0,30).join('; '));
  return buildIconManifest(entries);
 }
 export async function makeIconPack(source,compiled,target){

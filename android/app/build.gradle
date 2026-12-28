@@ -71,8 +71,8 @@ if (!mediaManifest.isFile() || !iconManifest.isFile() || !webMetadata.isFile()) 
 def media = new JsonSlurper().parse(mediaManifest)
 def web = new JsonSlurper().parse(webMetadata)
 def icons = new JsonSlurper().parse(iconManifest)
-if (media.schema != 1 || media.entries.size() != 172 || !(media.packVersion ==~ /[a-f0-9]{64}/) ||
-    icons.schema != 1 || icons.entries.size() != 4337 || !(icons.packVersion ==~ /[a-f0-9]{64}/) ||
+if (media.schema != 1 || media.entries.size() != 172 || media.packVersion != 'a6fa632334a534a14aa9998d5e793309de128ac6afe8813cb5f48161b151be33' ||
+    icons.schema != 1 || icons.entries.size() != 4337 || icons.packVersion != '6af2e8d36946a7800753b32ca59e8e8d401ff02b674d0a384c58d93505fce575' ||
     web.schema != 1 || web.packVersion != media.packVersion || web.iconPackVersion != icons.packVersion ||
     file('src/main/assets/public/images').exists() || file('src/main/assets/public/assets/taiga-ui/icons').exists()) {
     throw new GradleException('Stale/invalid native media pack or duplicate web assets')

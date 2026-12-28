@@ -21,7 +21,7 @@ with zipfile.ZipFile(sys.argv[1],metadata_encoding='utf-8') as z:
     icons=json.loads(z.read('assets/fusatour-icons/manifest.json'))
     pack=json.loads(z.read('assets/public/fusa-native-pack.json'))
     assert pack == {'schema': 1,'packVersion': manifest['packVersion'],'iconPackVersion': icons['packVersion']}
-    assert len(manifest['entries'])==172
+    assert len(manifest['entries'])==172 and manifest['packVersion']=='a6fa632334a534a14aa9998d5e793309de128ac6afe8813cb5f48161b151be33'
     total=0
     for e in manifest['entries']:
         b=z.read('assets/fusatour-media'+e['path'])
@@ -29,13 +29,14 @@ with zipfile.ZipFile(sys.argv[1],metadata_encoding='utf-8') as z:
         assert len(b)==e['bytes'] and hashlib.sha256(b).hexdigest()==e['sha256']
     assert total==84941620
     assert set(n for n in z.namelist() if n.startswith('assets/fusatour-media/images/') and not n.endswith('/')) == set('assets/fusatour-media'+e['path'] for e in manifest['entries'])
-    assert len(icons['entries'])==4337
+    assert len(icons['entries'])==4337 and icons['packVersion']=='6af2e8d36946a7800753b32ca59e8e8d401ff02b674d0a384c58d93505fce575'
     icon_bytes=0
     for e in icons['entries']:
         assert e['mime']=='image/svg+xml'
         b=z.read('assets/fusatour-icons'+e['path'])
         icon_bytes+=len(b)
         assert len(b)==e['bytes'] and hashlib.sha256(b).hexdigest()==e['sha256']
+    assert icon_bytes==2661546
     assert set(n for n in z.namelist() if n.startswith('assets/fusatour-icons/assets/taiga-ui/icons/') and not n.endswith('/')) == set('assets/fusatour-icons'+e['path'] for e in icons['entries'])
     assert not any(n.startswith(('assets/public/images/','assets/public/assets/taiga-ui/icons/')) or 'debug.log' in n for n in z.namelist())
     c=json.loads(z.read('assets/capacitor.config.json'))

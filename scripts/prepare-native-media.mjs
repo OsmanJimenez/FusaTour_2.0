@@ -32,6 +32,9 @@ try {
  await mkdir(join(packTemp,'assets'),{recursive:true});await mkdir(webTemp);
  const manifest=await makePack(join(root,'public'),join(packTemp,'assets/fusatour-media'));
  const icons=await makeIconPack(join(root,'node_modules/@osmanjimenez/atralume/assets/taiga-ui/icons'),join(full,'assets/taiga-ui/icons'),join(packTemp,'assets/fusatour-icons'));
+ // Native code 2 binds these verified immutable packs. Changing either pack
+ // requires an explicitly reviewed native version bump, never a web update.
+ if(manifest.packVersion!=='a6fa632334a534a14aa9998d5e793309de128ac6afe8813cb5f48161b151be33'||icons.packVersion!=='6af2e8d36946a7800753b32ca59e8e8d401ff02b674d0a384c58d93505fce575')throw Error('Immutable native pack changed; new APK code/contract required');
  const compiled=await inspectImages(join(full,'images'));
  if(compiled.packVersion!==manifest.packVersion) throw Error('Built preview media differs from source pack');
  await cp(full,join(webTemp,'browser'),{recursive:true,filter:src=>{
