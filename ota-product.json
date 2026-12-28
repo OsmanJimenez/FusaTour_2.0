@@ -1,0 +1,14 @@
+{
+  "appId": "dev.osmanjimenez.fusatour",
+  "repo": "OsmanJimenez/FusaTour_2.0",
+  "productName": "FusaTour",
+  "manifestUrl": "https://fusatour.osmanjimenez.dev/updates/manifest.json",
+  "schema": 1,
+  "nativeBuild": 2,
+  "channel": "sideload",
+  "webDir": "dist/fusatour-android/browser",
+  "fixtureRoot": "app-root",
+  "fixtureMarker": "fusatour-ota-fixture",
+  "goodVersion": "0.1.1",
+  "badVersion": "0.1.2"
+}

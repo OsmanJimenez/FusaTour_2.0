@@ -1,5 +1,114 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
 apply plugin: 'com.android.application'
 
+// OTA is a distinct native build mode, opt-in and sideload-only. The default
+// manifest and native dependency list must stay offline. A stale cap sync
+// following a fixture/owner build cannot accidentally enter another APK.
+def photoLayraOtaEnabled = System.getenv('PHOTOLAYRA_OTA_ENABLED') == 'true'
+def photoLayraOtaFixture = System.getenv('PHOTOLAYRA_OTA_FIXTURE') == 'true'
+def otaChannel = System.getenv('PHOTOLAYRA_OTA_CHANNEL') ?: ''
+def otaManifestPublicKey = photoLayraOtaEnabled ? (System.getenv('PHOTOLAYRA_OTA_MANIFEST_PUBLIC_KEY') ?: '') : ''
+def otaRsaPublicKey = photoLayraOtaEnabled ? (System.getenv('PHOTOLAYRA_OTA_RSA_PUBLIC_KEY') ?: '').replace('\\n', '\n').trim() : ''
+if (photoLayraOtaFixture && (!photoLayraOtaEnabled || System.getenv('GITHUB_ACTIONS') != 'true' || System.getenv('GITHUB_EVENT_NAME') != 'pull_request')) {
+    throw new GradleException('OTA fixture is restricted to CI pull_request instrumentation')
+}
+if (photoLayraOtaEnabled && (otaChannel != 'sideload' || !(otaManifestPublicKey ==~ /[A-Za-z0-9_-]{80,200}/) || !otaRsaPublicKey.startsWith('-----BEGIN RSA PUBLIC KEY-----'))) {
+    throw new GradleException('OTA requires sideload and immutable RSA/P-256 public anchors')
+}
+def syncedConfigFile = file('src/main/assets/capacitor.config.json')
+def syncedPluginsFile = file('src/main/assets/capacitor.plugins.json')
+def syncedSettings = rootProject.file('capacitor.settings.gradle')
+def syncedDependencies = file('capacitor.build.gradle')
+def usesCapgo = syncedPluginsFile.exists() && new JsonSlurper().parse(syncedPluginsFile).any { it.pkg == '@capgo/capacitor-updater' }
+def settingsUseCapgo = syncedSettings.exists() && syncedSettings.text.contains('capgo-capacitor-updater')
+def dependencyUseCapgo = syncedDependencies.exists() && syncedDependencies.text.contains('capgo-capacitor-updater')
+if (usesCapgo != photoLayraOtaEnabled || settingsUseCapgo != photoLayraOtaEnabled || dependencyUseCapgo != photoLayraOtaEnabled) {
+    throw new GradleException('Stale OTA native sync. Run cap sync android with the intended OTA environment before assembling.')
+}
+if (syncedConfigFile.exists()) {
+    def config = new JsonSlurper().parse(syncedConfigFile)
+    def updater = config.plugins?.CapacitorUpdater
+    if (!photoLayraOtaEnabled && updater != null) throw new GradleException('Offline build unexpectedly carries updater configuration')
+    if (photoLayraOtaEnabled && (updater == null || updater.publicKey?.trim() != otaRsaPublicKey || updater.photoLayraLocalOnly != true || updater.autoUpdate != 'off' || updater.updateUrl != '' || updater.channelUrl != '' || updater.statsUrl != '')) {
+        throw new GradleException('Native OTA sync anchors/config do not match requested immutable settings')
+    }
+} else if (photoLayraOtaEnabled) {
+    throw new GradleException('OTA requires an exact native cap sync before assembling')
+}
+if (photoLayraOtaFixture) {
+    gradle.taskGraph.whenReady { graph ->
+        if (graph.allTasks.any { it.project.path == ':app' && it.name.toLowerCase(java.util.Locale.ROOT).contains('release') }) {
+            throw new GradleException('OTA fixtures can never assemble/sign a release APK')
+        }
+    }
+}
+
+def runtimeRoot = rootProject.file('../.ota-runtime/generated')
+if (photoLayraOtaEnabled) {
+    def provenanceFile = new File(runtimeRoot, 'provenance.json')
+    if (!provenanceFile.isFile()) throw new GradleException('Missing generated OTA runtime: run android:sync with opt-in')
+    def provenance = new JsonSlurper().parse(provenanceFile)
+    def product = new JsonSlurper().parse(rootProject.file('../ota-product.json'))
+    if (provenance.commit != 'f30005f2372175a83c423879577baba595af85ed' || provenance.product != product || product.appId != 'dev.osmanjimenez.fusatour' || product.nativeBuild != 2 || product.schema != 1) throw new GradleException('Stale or incompatible generated OTA runtime')
+    provenance.files.each { entry ->
+        def source = new File(runtimeRoot, entry.output)
+        if (!source.canonicalFile.toPath().startsWith(runtimeRoot.canonicalFile.toPath()) || !source.isFile()) throw new GradleException('Missing OTA runtime file')
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(source.bytes).encodeHex().toString()
+        if (digest != entry.sha256) throw new GradleException('Generated OTA runtime integrity drift')
+    }
+}
+
+// Native media is always packaged, independent of OTA opt-in.
+def mediaRoot = rootProject.file('../.native-media-pack/assets')
+def mediaDir = new File(mediaRoot, 'fusatour-media')
+def mediaManifest = new File(mediaDir, 'manifest.json')
+def iconDir = new File(mediaRoot, 'fusatour-icons')
+def iconManifest = new File(iconDir, 'manifest.json')
+def webMetadata = file('src/main/assets/public/fusa-native-pack.json')
+if (!mediaManifest.isFile() || !iconManifest.isFile() || !webMetadata.isFile()) throw new GradleException('Run npm run android:sync to stage the immutable FusaTour media pack')
+def media = new JsonSlurper().parse(mediaManifest)
+def web = new JsonSlurper().parse(webMetadata)
+def icons = new JsonSlurper().parse(iconManifest)
+if (media.schema != 1 || media.entries.size() != 172 || media.packVersion != 'a6fa632334a534a14aa9998d5e793309de128ac6afe8813cb5f48161b151be33' ||
+    icons.schema != 1 || icons.entries.size() != 4337 || icons.packVersion != '6af2e8d36946a7800753b32ca59e8e8d401ff02b674d0a384c58d93505fce575' ||
+    web.schema != 1 || web.packVersion != media.packVersion || web.iconPackVersion != icons.packVersion ||
+    file('src/main/assets/public/images').exists() || file('src/main/assets/public/assets/taiga-ui/icons').exists()) {
+    throw new GradleException('Stale/invalid native media pack or duplicate web assets')
+}
+def seenMedia = new HashSet()
+media.entries.each { entry ->
+    if (!(entry.path instanceof String) || !entry.path.startsWith('/images/') ||
+        !seenMedia.add(entry.path) || !(entry.sha256 ==~ /[a-f0-9]{64}/)) throw new GradleException('Unsafe/duplicate pack entry')
+    def asset = new File(mediaDir, entry.path.substring(1))
+    if (!asset.canonicalFile.toPath().startsWith(new File(mediaDir, 'images').canonicalFile.toPath()) ||
+        !asset.isFile() || asset.length() != entry.bytes) throw new GradleException('Missing/changed native media')
+    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    asset.withInputStream { input -> byte[] buffer = new byte[8192]; int count; while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count) }
+    if (digest.digest().encodeHex().toString() != entry.sha256) throw new GradleException('Native media hash changed')
+}
+def actualFiles = fileTree(mediaDir).files
+if (actualFiles.size() != 173) throw new GradleException('Unexpected file in immutable asset pack')
+def seenIcons = new HashSet()
+icons.entries.each { entry ->
+    if (!(entry.path instanceof String) || !entry.path.startsWith('/assets/taiga-ui/icons/') ||
+        !entry.path.endsWith('.svg') || entry.mime != 'image/svg+xml' ||
+        !seenIcons.add(entry.path) || !(entry.sha256 ==~ /[a-f0-9]{64}/)) throw new GradleException('Unsafe/duplicate icon entry')
+    def asset = new File(iconDir, entry.path.substring(1))
+    if (!asset.canonicalFile.toPath().startsWith(new File(iconDir, 'assets/taiga-ui/icons').canonicalFile.toPath()) ||
+        !asset.isFile() || asset.length() != entry.bytes) throw new GradleException('Missing/changed native icon')
+    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    asset.withInputStream { input -> byte[] buffer = new byte[8192]; int count; while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count) }
+    if (digest.digest().encodeHex().toString() != entry.sha256) throw new GradleException('Native icon hash changed')
+}
+if (fileTree(iconDir).files.size() != 4338) throw new GradleException('Unexpected file in immutable icon pack')
+def capacitorServer = rootProject.file('../node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java')
+def capacitorPack = rootProject.file('../node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/FusaTourAssetPack.java')
+if (!capacitorServer.isFile() || !capacitorServer.text.contains('fusaTourAssetPack.intercept(request)') ||
+    !capacitorPack.isFile() || capacitorPack.text != rootProject.file('../scripts/FusaTourAssetPack.java').text) {
+    throw new GradleException('Native media resolver patch absent: run npm run android:sync')
+}
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -10,12 +119,36 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 android {
     namespace = "dev.osmanjimenez.fusatour"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures { buildConfig true }
+    sourceSets {
+        main {
+            assets.srcDirs += [mediaRoot]
+            if (photoLayraOtaEnabled) {
+                manifest.srcFile 'src/ota/AndroidManifest.xml'
+                java.srcDirs += [new File(runtimeRoot, 'android/app/src/main/java'), new File(runtimeRoot, 'android/app/src/ota/java')]
+            }
+        }
+        test {
+            if (photoLayraOtaEnabled) java.srcDirs += [new File(runtimeRoot, 'android/app/src/test/java')]
+        }
+        androidTest {
+            if (photoLayraOtaFixture) {
+                java.srcDirs += ['src/otaAndroidTest/java']
+                assets.srcDirs += [project.layout.buildDirectory.dir('generated/ota-fixtures/androidTestAssets').get().asFile]
+            }
+        }
+    }
     defaultConfig {
         applicationId "dev.osmanjimenez.fusatour"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        versionCode 2
+        buildConfigField 'String', 'FUSATOUR_MEDIA_PACK_VERSION', JsonOutput.toJson(media.packVersion)
+        buildConfigField 'String', 'FUSATOUR_ICON_PACK_VERSION', JsonOutput.toJson(icons.packVersion)
         versionName "0.1.0"
+        buildConfigField 'boolean', 'PHOTOLAYRA_OTA_ENABLED', photoLayraOtaEnabled.toString()
+        buildConfigField 'boolean', 'PHOTOLAYRA_OTA_FIXTURE', photoLayraOtaFixture.toString()
+        buildConfigField 'boolean', 'PHOTOLAYRA_OTA_TEST_FIXTURE', photoLayraOtaFixture.toString()
+        buildConfigField 'String', 'PHOTOLAYRA_OTA_MANIFEST_PUBLIC_KEY', JsonOutput.toJson(otaManifestPublicKey)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -39,7 +172,9 @@ dependencies {
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test:runner:1.7.0"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }
 
 apply from: 'capacitor.build.gradle'
+

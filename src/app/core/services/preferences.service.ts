@@ -7,7 +7,7 @@ export class PreferencesService {
   private readonly browser = isPlatformBrowser(this.platformId);
 
   readonly theme = signal<'light' | 'dark'>(this.initialTheme());
-  readonly fontScale = signal(Number(this.readStorage('fusatour-font-scale', '1')));
+  readonly fontScale = signal(this.initialFontScale());
 
   init(): void {
     if (!this.browser) return;
@@ -32,6 +32,25 @@ export class PreferencesService {
     this.fontScale.set(1);
     this.writeStorage('fusatour-font-scale', '1');
     this.applyFontScale();
+  }
+
+  // Native LiveUpdate must never acknowledge or activate an update if the
+  // two existing local preferences cannot be durably read back.
+  persistForRestart(): boolean {
+    if (!this.browser) return false;
+    try {
+      const theme=this.theme(), scale=this.fontScale();
+      if ((theme!=='light'&&theme!=='dark')||!Number.isFinite(scale)||scale<0.85||scale>1.45) return false;
+      localStorage.setItem('fusatour-theme',theme);
+      localStorage.setItem('fusatour-font-scale',String(scale));
+      return localStorage.getItem('fusatour-theme')===theme&&localStorage.getItem('fusatour-font-scale')===String(scale)&&
+        document.documentElement.dataset['atrTheme']===theme&&document.documentElement.style.getPropertyValue('--reading-scale')===String(scale);
+    } catch { return false; }
+  }
+
+  private initialFontScale(): number {
+    const scale=Number(this.readStorage('fusatour-font-scale','1'));
+    return Number.isFinite(scale)&&scale>=0.85&&scale<=1.45?scale:1;
   }
 
   private applyTheme(): void {

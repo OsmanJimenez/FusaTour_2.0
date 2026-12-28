@@ -99,7 +99,7 @@
             "styles": [
               "src/styles.scss"
             ],
-            "outputPath": "dist/fusatour-android",
+            "outputPath": "dist/fusatour-android-full",
             "baseHref": "/"
           },
           "configurations": {

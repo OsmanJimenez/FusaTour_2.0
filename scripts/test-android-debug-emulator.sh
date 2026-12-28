@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only CI job: exercise the existing native packaged-catalogue test.
+# Disposable AOSP only: actual native immutable media and signed OTA runtime QA.
 # Never connect to a personal device; never upload credentials or production data.
 set -euo pipefail
 log="$RUNNER_TEMP/fusatour-runtime.log"
@@ -8,6 +8,7 @@ unavailable() {
   echo "Android runtime test unavailable: $1 (APK compilation is not device validation)." | tee -a "$log"
   echo "status=unavailable" >> "$GITHUB_OUTPUT"
   echo "reason=$1" >> "$GITHUB_OUTPUT"
+  [[ "${REQUIRE_ANDROID_RUNTIME:-0}" != 1 ]] || exit 1
   exit 0
 }
 [[ -c /dev/kvm ]] || unavailable no-kvm
@@ -68,24 +69,36 @@ done
 [[ "$boot" == 1 ]] || unavailable boot-failed
 adb_cmd shell pm path android | grep -q '^package:' || unavailable boot-failed
 
-# No infrastructure fallback beyond this point: an install, test or launch
-# failure is an actual release gate failure, not an unavailable runtime.
+
+# Isolate launcher on disposable AOSP after the observed Quickstep ANR in prior apps.
+# Never suppress app ANRs or hide a failed UI interaction.
+adb_cmd shell am force-stop com.android.launcher3 || true
+sleep 4
+adb_cmd shell svc wifi disable
+adb_cmd shell svc data disable
+adb_cmd shell settings get global wifi_on | tee -a "$log"
+adb_cmd shell settings get global mobile_data | tee -a "$log"
+# No fallback after installation or tests.
 apk=android/app/build/outputs/apk/debug/app-debug.apk
 test_apk=android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 test -s "$apk"
 test -s "$test_apk"
-timeout 120 adb -s "$serial" install -r "$apk" | tee -a "$log"
-timeout 120 adb -s "$serial" install -r "$test_apk" | tee -a "$log"
-instrument="$RUNNER_TEMP/fusatour-instrumentation.txt"
-timeout 180 adb -s "$serial" shell am instrument -w -r \
-  dev.osmanjimenez.fusatour.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "$instrument" | tee -a "$log"
-grep -Eq '^OK \(1 test\)' "$instrument"
-grep -q '^INSTRUMENTATION_CODE: -1$' "$instrument"
-if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' "$instrument"; then exit 1; fi
-# Confirm a launch can be accepted by Android; this is NOT UI/gesture verification.
-launch="$RUNNER_TEMP/fusatour-launch.txt"
-timeout 90 adb -s "$serial" shell am start -W -n dev.osmanjimenez.fusatour/.MainActivity | tr -d '\r' | tee "$launch" | tee -a "$log"
-grep -q '^Status: ok' "$launch"
-echo "Instrumented PackagedCatalogueTest passed on API $api; MainActivity launch accepted." | tee -a "$log"
+timeout 180 adb -s "$serial" install -r "$apk" | tee -a "$log"
+timeout 180 adb -s "$serial" install -r "$test_apk" | tee -a "$log"
+runner=dev.osmanjimenez.fusatour.test/androidx.test.runner.AndroidJUnitRunner
+run_tests(){
+  local label="$1" classes="$2" count="$3"
+  local output="$RUNNER_TEMP/fusatour-$label-instrumentation.txt"
+  timeout 600 adb -s "$serial" shell am instrument -w -r -e class "$classes" "$runner" | tr -d '\r' | tee "$output" | tee -a "$log"
+  grep -Eq "^OK \\($count tests?\\)" "$output"
+  grep -q '^INSTRUMENTATION_CODE: -1$' "$output"
+  if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' "$output"; then exit 1; fi
+}
+trap 'adb_cmd logcat -d > "$RUNNER_TEMP/fusatour-logcat.log" 2>&1 || true; cleanup' EXIT
+run_tests base 'dev.osmanjimenez.fusatour.PackagedCatalogueTest,com.getcapacitor.FusaTourAssetPackFixtureTest,dev.osmanjimenez.fusatour.FusaMediaWebViewTest' 4
+if [[ "${PHOTOLAYRA_OTA_FIXTURE:-false}" == true ]];then
+  run_tests ota dev.osmanjimenez.fusatour.ota.FusaTourOtaIntegrationTest 1
+fi
+echo "Actual local media, native WebView and mandatory instrumentation passed on API $api (OTA: ${PHOTOLAYRA_OTA_FIXTURE:-false})." | tee -a "$log"
 echo "status=passed" >> "$GITHUB_OUTPUT"
 echo "api=$api" >> "$GITHUB_OUTPUT"

@@ -16,6 +16,7 @@ import { imageUrl } from '../core/utils/image-url';
 import { categoryLink, tagLink } from '../core/utils/links';
 import { destinationMapUrl, destinationPublicUrl, trustedMapEmbed } from '../core/native/tour-links';
 import { detailCopies } from './detail.copies';
+import { FusaNativeSession } from '../core/native/fusa-ota-session';
 
 @Component({
   selector: 'app-detail-page',
@@ -38,6 +39,7 @@ export class DetailPage implements OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly preferences = inject(PreferencesService);
   private readonly snackbar = inject(AtralumeSnackbar);
+  private readonly nativeSession=inject(FusaNativeSession);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly browser = isPlatformBrowser(this.platformId);
 
@@ -114,7 +116,7 @@ export class DetailPage implements OnDestroy {
     if (this.nativeAndroid) {
       try {
         const { Share } = await import('@capacitor/share');
-        await Share.share({ title: destination.title, text: destination.summary ?? destination.title, url });
+        await this.nativeSession.run(()=>Share.share({ title: destination.title, text: destination.summary ?? destination.title, url }));
       } catch {
         // User dismissal is benign; offer the public address if the plugin is unavailable.
         this.showToast(this.copies.shareNativeFallback);
@@ -131,10 +133,17 @@ export class DetailPage implements OnDestroy {
   }
 
   async openMap(destination: Destination): Promise<void> {
+    const done=this.nativeAndroid?this.nativeSession.begin():()=>{};
+    let listener:{remove():Promise<void>}|undefined;
     try {
       const { Browser } = await import('@capacitor/browser');
+      if(!this.nativeAndroid){await Browser.open({url:destinationMapUrl(destination.title)});return;}
+      listener=await Browser.addListener('browserFinished',()=>{
+        done();void listener?.remove();
+      });
       await Browser.open({ url: destinationMapUrl(destination.title) });
     } catch {
+      done();void listener?.remove();
       this.showToast(this.copies.mapOpenError);
     }
   }

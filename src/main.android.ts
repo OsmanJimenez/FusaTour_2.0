@@ -7,6 +7,7 @@ import { provideAtralume } from '@osmanjimenez/atralume';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
 import { chooseBackAction, dismissModal, getCurrentModal, isHomeRoute } from './app/core/native/android-back';
+import { FusaOtaService } from './app/core/native/fusa-ota.service';
 
 document.documentElement.classList.add('native-android');
 const browserConfig: ApplicationConfig = { providers: [provideAtralume()] };
@@ -14,6 +15,7 @@ const browserConfig: ApplicationConfig = { providers: [provideAtralume()] };
 bootstrapApplication(App, mergeApplicationConfig(appConfig, browserConfig))
   .then(async (application) => {
     const router = application.injector.get(Router);
+    const ota=application.injector.get(FusaOtaService);
     const applyBars = () => {
       const dark = document.documentElement.classList.contains('dark');
       void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => undefined);
@@ -23,6 +25,7 @@ bootstrapApplication(App, mergeApplicationConfig(appConfig, browserConfig))
     applyBars();
 
     const listener = await CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      if(ota.restartLocked())return;
       const focused = document.activeElement;
       const modal = getCurrentModal(document);
       const editing = focused instanceof HTMLElement && focused.matches('input:not([readonly]), textarea:not([readonly]), [contenteditable="true"]');
