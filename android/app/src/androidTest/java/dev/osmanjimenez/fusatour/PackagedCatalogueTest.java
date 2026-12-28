@@ -42,6 +42,23 @@ public class PackagedCatalogueTest {
             }
             assertEquals(0,context.getAssets().list("public/images").length);
         }
+        try(InputStream in=context.getAssets().open("fusatour-icons/manifest.json");
+            InputStream metadata=context.getAssets().open("public/fusa-native-pack.json")){
+            JSONObject pack=new JSONObject(read(in)),web=new JSONObject(read(metadata));
+            assertEquals(BuildConfig.FUSATOUR_ICON_PACK_VERSION,pack.getString("packVersion"));
+            assertEquals(pack.getString("packVersion"),web.getString("iconPackVersion"));
+            JSONArray icons=pack.getJSONArray("entries");assertEquals(4337,icons.length());
+            for(int i=0;i<icons.length();i++){
+                JSONObject e=icons.getJSONObject(i);MessageDigest digest=MessageDigest.getInstance("SHA-256");long total=0;
+                try(InputStream asset=context.getAssets().open("fusatour-icons"+e.getString("path"))){
+                    byte[] bytes=new byte[8192];int n;while((n=asset.read(bytes))!=-1){digest.update(bytes,0,n);total+=n;}
+                }
+                assertEquals(e.getLong("bytes"),total);StringBuilder hex=new StringBuilder(64);
+                for(byte x:digest.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",x&255));
+                assertEquals(e.getString("sha256"),hex.toString());
+            }
+            assertEquals(0,context.getAssets().list("public/assets/taiga-ui/icons").length);
+        }
         try (InputStream index = context.getAssets().open("public/index.html")) {
             assertTrue(read(index).contains("base href=\"/\""));
         }

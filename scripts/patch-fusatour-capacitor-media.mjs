@@ -6,7 +6,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const file=join(root,'node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java');
 const target=join(dirname(file),'FusaTourAssetPack.java');
 const companion=await readFile(new URL('./FusaTourAssetPack.java',import.meta.url),'utf8');
-if(createHash('sha256').update(companion).digest('hex')!=='530e9fb682d4a4ef001d579cca5dc6263c41c0648d3634e908ae6f4fc3dee7b3')throw Error('Immutable media resolver source hash drift');
+if(createHash('sha256').update(companion).digest('hex')!=='1040746a6214597ec5a56fc50de3985881735a788d1753931b3f9d1298b7f2d7')throw Error('Immutable media resolver source hash drift');
 const gitBlob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 const pin='a843f2b9b9ab989a060c63b237a49d39fe04207c';
 const changes=[

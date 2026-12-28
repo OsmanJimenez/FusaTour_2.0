@@ -15,14 +15,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 /** Verify exact built APK pack and request denials. */
 @RunWith(AndroidJUnit4.class)
 public class FusaTourAssetPackFixtureTest {
-    private static WebResourceRequest request(String url) {
+    private static WebResourceRequest request(String url) {return request(url,false,Collections.emptyMap());}
+    private static WebResourceRequest request(String url,boolean mainFrame,Map<String,String> headers) {
         return new WebResourceRequest() {
             public Uri getUrl(){return Uri.parse(url);}
-            public boolean isForMainFrame(){return false;}
+            public boolean isForMainFrame(){return mainFrame;}
             public boolean isRedirect(){return false;}
             public boolean hasGesture(){return false;}
             public String getMethod(){return "GET";}
-            public Map<String,String> getRequestHeaders(){return Collections.emptyMap();}
+            public Map<String,String> getRequestHeaders(){return headers;}
         };
     }
     @Test public void rejectsTraversalAndNonCanonicalPaths() {
@@ -47,6 +48,10 @@ public class FusaTourAssetPackFixtureTest {
         assertEquals(404,p.intercept(request("https://localhost/images/debug.log")).getStatusCode());
         assertEquals(404,p.intercept(request("https://localhost/images/%252e%252e/foo.png")).getStatusCode());
         assertNull(p.intercept(request("https://example.com/images/1596818003Cultura_360.jpg")));
+        assertEquals(404,p.intercept(request("https://localhost/assets/taiga-ui/icons/no-icon.svg")).getStatusCode());
+        assertEquals(404,p.intercept(request("https://localhost/assets/taiga-ui/icons/%252e%252e/x.svg")).getStatusCode());
+        assertEquals(404,p.intercept(request("https://localhost/assets/taiga-ui/icons/sun.svg",true,Collections.emptyMap())).getStatusCode());
+        assertEquals(404,p.intercept(request("https://localhost/assets/taiga-ui/icons/sun.svg",false,Collections.singletonMap("Sec-Fetch-Dest","iframe"))).getStatusCode());
         assertNull(p.intercept(request("https://localhost/index.html")));
     }
 }

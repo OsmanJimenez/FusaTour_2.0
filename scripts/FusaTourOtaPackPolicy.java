@@ -11,7 +11,7 @@ import org.json.*;
 
 final class FusaTourOtaPackPolicy {
     private FusaTourOtaPackPolicy() {}
-    private static final int MAX_INDEX=256*1024, MAX_CATALOGUE=1024*1024, MAX_LIST=2000;
+    private static final int MAX_INDEX=256*1024, MAX_ICON_INDEX=2*1024*1024, MAX_CATALOGUE=1024*1024, MAX_LIST=2000;
     private static final String META="fusa-native-pack.json", DATA="data/fusatour/";
     private static final Pattern HEADER=Pattern.compile("\\A\\{\\\"schema\\\":1,\\\"packVersion\\\":\\\"([a-f0-9]{64})\\\",\\\"entries\\\":");
     private static String read(InputStream in,int max)throws IOException {
@@ -40,24 +40,33 @@ final class FusaTourOtaPackPolicy {
         if(nullable&&(name==null||name==JSONObject.NULL))return;
         if(!(name instanceof String)||((String)name).length()>512||!paths.contains("/images/"+name))throw new IOException("Catalogue media is outside immutable pack");
     }
-    static void validateArchive(File zip,InputStream immutableManifest)throws IOException {
-        // The shared policy has already authenticated and validated the entire ZIP layout
-        // (regular files, no duplicate/hidden paths, bounded expansion). This product
-        // gate binds its metadata and rendered references to the immutable APK pack.
-        String packed=read(immutableManifest,MAX_INDEX);
+    private static String verifiedPackVersion(String packed)throws IOException{
         Matcher header=HEADER.matcher(packed);
         if(!header.find()||!packed.endsWith("]}\n"))throw new IOException("Invalid immutable FusaTour manifest");
-        String expected=header.group(1);
-        String entriesJson=packed.substring(header.end(),packed.length()-2);
-        if(!entriesJson.startsWith("[")||!entriesJson.endsWith("]")||!expected.equals(hash(entriesJson)))throw new IOException("Immutable media index digest mismatch");
+        String expected=header.group(1),entriesJson=packed.substring(header.end(),packed.length()-2);
+        if(!entriesJson.startsWith("[")||!entriesJson.endsWith("]")||!expected.equals(hash(entriesJson)))throw new IOException("Immutable pack index digest mismatch");
+        return expected;
+    }
+    static void validateArchive(File zip,InputStream immutableManifest,InputStream immutableIcons)throws IOException {
+        // Common V4 authentication/ZIP checks already completed. Bind both exact
+        // APK pack indexes before extracting any mutable web assets.
+        String packed=read(immutableManifest,MAX_INDEX),icons=read(immutableIcons,MAX_ICON_INDEX);
+        String expected=verifiedPackVersion(packed),expectedIcons=verifiedPackVersion(icons);
         try(ZipFile z=new ZipFile(zip)){
             Enumeration<? extends ZipEntry> names=z.entries();
             while(names.hasMoreElements()){
                 String name=names.nextElement().getName().toLowerCase(Locale.ROOT);
-                if(name.equals("images")||name.startsWith("images/")||name.equals("fusatour-media")||name.startsWith("fusatour-media/"))throw new IOException("OTA attempted to shadow immutable media");
+                if(name.equals("images")||name.startsWith("images/")||name.equals("fusatour-media")||name.startsWith("fusatour-media/")||name.equals("fusatour-icons")||name.startsWith("fusatour-icons/")||name.equals("assets/taiga-ui/icons")||name.startsWith("assets/taiga-ui/icons/"))throw new IOException("OTA attempted to shadow immutable media");
             }
-            String supplied=entry(z,META,128);
-            if(!supplied.equals("{\"schema\":1,\"packVersion\":\""+expected+"\"}\n"))throw new IOException("OTA pack version differs from immutable APK pack");
+            String supplied=entry(z,META,256);
+            if(!supplied.equals("{\"schema\":1,\"packVersion\":\""+expected+"\",\"iconPackVersion\":\""+expectedIcons+"\"}\n"))throw new IOException("OTA pack version differs from immutable APK pack");
+            JSONObject iconIndex=new JSONObject(icons);JSONArray iconEntries=iconIndex.getJSONArray("entries");
+            if(iconIndex.getInt("schema")!=1||iconEntries.length()!=4337)throw new IOException("Unexpected immutable icon count");
+            Set<String> iconPaths=new HashSet<>();
+            for(int i=0;i<iconEntries.length();i++){
+                String icon=iconEntries.getJSONObject(i).getString("path");
+                if(!icon.startsWith("/assets/taiga-ui/icons/")||!iconPaths.add(icon))throw new IOException("Invalid immutable icon entry");
+            }
             JSONObject index=new JSONObject(packed);JSONArray images=bounded(index.getJSONArray("entries"));
             if(images.length()!=172||index.getInt("schema")!=1)throw new IOException("Unexpected immutable media count");
             Set<String> paths=new HashSet<>();

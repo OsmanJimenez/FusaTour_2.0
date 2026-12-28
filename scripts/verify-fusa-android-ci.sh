@@ -16,10 +16,11 @@ fi
 if [[ "${PHOTOLAYRA_OTA_FIXTURE:-false}" == true ]];then grep -F 'android.permission.ACCESS_NETWORK_STATE' "$RUNNER_TEMP/fusa-permissions.txt";fi
 python3 - "$apk" "$testapk" <<'PY'
 import hashlib,json,os,sys,zipfile
-with zipfile.ZipFile(sys.argv[1]) as z:
+with zipfile.ZipFile(sys.argv[1],metadata_encoding='utf-8') as z:
     manifest=json.loads(z.read('assets/fusatour-media/manifest.json'))
+    icons=json.loads(z.read('assets/fusatour-icons/manifest.json'))
     pack=json.loads(z.read('assets/public/fusa-native-pack.json'))
-    assert pack == {'schema': 1,'packVersion': manifest['packVersion']}
+    assert pack == {'schema': 1,'packVersion': manifest['packVersion'],'iconPackVersion': icons['packVersion']}
     assert len(manifest['entries'])==172
     total=0
     for e in manifest['entries']:
@@ -27,7 +28,16 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         total+=len(b)
         assert len(b)==e['bytes'] and hashlib.sha256(b).hexdigest()==e['sha256']
     assert total==84941620
-    assert not any(n.startswith('assets/public/images/') or 'debug.log' in n for n in z.namelist())
+    assert set(n for n in z.namelist() if n.startswith('assets/fusatour-media/images/') and not n.endswith('/')) == set('assets/fusatour-media'+e['path'] for e in manifest['entries'])
+    assert len(icons['entries'])==4337
+    icon_bytes=0
+    for e in icons['entries']:
+        assert e['mime']=='image/svg+xml'
+        b=z.read('assets/fusatour-icons'+e['path'])
+        icon_bytes+=len(b)
+        assert len(b)==e['bytes'] and hashlib.sha256(b).hexdigest()==e['sha256']
+    assert set(n for n in z.namelist() if n.startswith('assets/fusatour-icons/assets/taiga-ui/icons/') and not n.endswith('/')) == set('assets/fusatour-icons'+e['path'] for e in icons['entries'])
+    assert not any(n.startswith(('assets/public/images/','assets/public/assets/taiga-ui/icons/')) or 'debug.log' in n for n in z.namelist())
     c=json.loads(z.read('assets/capacitor.config.json'))
     p=json.loads(z.read('assets/capacitor.plugins.json'))
     assert not c.get('server',{}).get('url')
@@ -37,11 +47,11 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         assert has and u and u['photoLayraLocalOnly'] is True and u['autoUpdate']=='off' and u['updateUrl']==u['channelUrl']==u['statsUrl']==''
     else:
         assert not has and u is None
-    print('Verified native pack: 172 files /',total,'bytes, identity',manifest['packVersion'],'OTA enabled:',has)
-with zipfile.ZipFile(sys.argv[2]) as z:
+    print('Verified immutable packs: 172 photos /',total,'bytes',manifest['packVersion'],'4337 icons /',icon_bytes,'bytes',icons['packVersion'],'OTA enabled:',has)
+with zipfile.ZipFile(sys.argv[2],metadata_encoding='utf-8') as z:
     is_fixture=os.environ.get('PHOTOLAYRA_OTA_FIXTURE')=='true'
     names=set(z.namelist())
-    for label in ('good','bad','mismatch','wrong-catalog'):
+    for label in ('good','bad','mismatch','wrong-catalog','wrong-icon-pack'):
         assert ('assets/ota-fixtures/'+label+'.zip.enc' in names)==is_fixture
         assert ('assets/ota-fixtures/'+label+'-manifest.json' in names)==is_fixture
 PY

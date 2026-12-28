@@ -111,22 +111,24 @@ export async function makePack(publicDir, nativeAssetsDir) {
   await writeFile(join(target,'manifest.json'),JSON.stringify(manifest)+'\n',{flag:'wx'});
   return manifest;
 }
-export async function validateWebPack(webDir, manifest, mediaSourceDir) {
+export async function validateWebPack(webDir, manifest, mediaSourceDir, iconPackVersion) {
   const root=await realpath(webDir);
   const actual=await inspectImages(mediaSourceDir);
   if(assertManifest(manifest).packVersion!==actual.packVersion) throw new Error('Native media changed; requires new APK');
   assertRefs(await catalogueRefs(join(root,'data/fusatour')),manifest);
   const files=await scan(root);
   if(files.some(p=>p.toLowerCase()==='images'||p.toLowerCase().startsWith('images/'))) throw new Error('OTA web bundle must not contain media pack');
-  const packMetadata={schema:PACK_SCHEMA,packVersion:manifest.packVersion};
+  if(files.some(p=>p.toLowerCase()==='assets/taiga-ui/icons'||p.toLowerCase().startsWith('assets/taiga-ui/icons/'))) throw new Error('OTA web bundle must not contain native icon pack');
+  if(!/^[0-9a-f]{64}$/.test(iconPackVersion??'')) throw new Error('Missing immutable icon pack version');
+  const packMetadata={schema:PACK_SCHEMA,packVersion:manifest.packVersion,iconPackVersion};
   await writeFile(join(root,'fusa-native-pack.json'),JSON.stringify(packMetadata)+'\n',{flag:'wx'});
   return packMetadata;
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const [mode,...args]=process.argv.slice(2);
   if(mode==='pack'&&args.length===2) console.log((await makePack(...args)).packVersion);
-  else if(mode==='validate-web'&&args.length===3) {
-    const [web,manifest,source]=args;
-    console.log(await validateWebPack(web, JSON.parse(await readFile(manifest,'utf8')),source));
-  } else throw new Error('Usage: pack PUBLIC_DIR NEW_NATIVE_ASSETS/fusatour-media | validate-web WEB_DIR MANIFEST_JSON SOURCE_IMAGES');
+  else if(mode==='validate-web'&&args.length===4) {
+    const [web,manifest,source,icons]=args;
+    console.log(await validateWebPack(web, JSON.parse(await readFile(manifest,'utf8')),source,JSON.parse(await readFile(icons,'utf8')).packVersion));
+  } else throw new Error('Usage: pack PUBLIC_DIR NEW_NATIVE_ASSETS/fusatour-media | validate-web WEB_DIR MANIFEST_JSON SOURCE_IMAGES ICON_MANIFEST_JSON');
 }

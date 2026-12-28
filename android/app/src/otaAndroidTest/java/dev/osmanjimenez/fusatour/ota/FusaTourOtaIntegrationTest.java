@@ -87,8 +87,8 @@ public class FusaTourOtaIntegrationTest {
         }
     }
     private static final class FixtureServer implements Closeable {
-        enum Mode {GOOD,BAD,MISMATCH,WRONG_CATALOG,TAMPER_MANIFEST,TAMPER_BUNDLE}
-        final byte[] goodManifest,goodBundle,badManifest,badBundle,mismatchManifest,mismatchBundle,wrongCatalogManifest,wrongCatalogBundle;
+        enum Mode {GOOD,BAD,MISMATCH,WRONG_CATALOG,WRONG_ICON_PACK,TAMPER_MANIFEST,TAMPER_BUNDLE}
+        final byte[] goodManifest,goodBundle,badManifest,badBundle,mismatchManifest,mismatchBundle,wrongCatalogManifest,wrongCatalogBundle,wrongIconManifest,wrongIconBundle;
         final ServerSocket listener; final Thread thread;
         volatile Mode mode=Mode.GOOD;volatile int manifestRequests,redirectRequests,bundleRequests;
         FixtureServer()throws Exception{
@@ -97,6 +97,7 @@ public class FusaTourOtaIntegrationTest {
             badManifest=readAll(assets.open("ota-fixtures/bad-manifest.json"));badBundle=readAll(assets.open("ota-fixtures/bad.zip.enc"));
             mismatchManifest=readAll(assets.open("ota-fixtures/mismatch-manifest.json"));mismatchBundle=readAll(assets.open("ota-fixtures/mismatch.zip.enc"));
             wrongCatalogManifest=readAll(assets.open("ota-fixtures/wrong-catalog-manifest.json"));wrongCatalogBundle=readAll(assets.open("ota-fixtures/wrong-catalog.zip.enc"));
+            wrongIconManifest=readAll(assets.open("ota-fixtures/wrong-icon-pack-manifest.json"));wrongIconBundle=readAll(assets.open("ota-fixtures/wrong-icon-pack.zip.enc"));
             listener=new ServerSocket(0,6,InetAddress.getByName("127.0.0.1"));
             thread=new Thread(()->{while(!listener.isClosed())try(Socket peer=listener.accept()){serve(peer);}catch(IOException e){if(!listener.isClosed())System.out.println("OTA fixture socket: "+e.getClass().getSimpleName());}},"fusatour-ota-fixture-server");
             thread.setDaemon(true);thread.start();
@@ -124,8 +125,8 @@ public class FusaTourOtaIntegrationTest {
                 out.write(("HTTP/1.1 302 Found\r\nLocation: https://release-assets.githubusercontent.com/fusatour-qa/bundle.zip.enc?fixture=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));out.flush();return;
             }
             byte[] payload;
-            if(path.equals("/manifest")){manifestRequests++;payload=(selected==Mode.BAD?badManifest:selected==Mode.MISMATCH?mismatchManifest:selected==Mode.WRONG_CATALOG?wrongCatalogManifest:goodManifest).clone();if(selected==Mode.TAMPER_MANIFEST)payload[payload.length/2]^=1;}
-            else if(path.equals("/payload")){bundleRequests++;payload=(selected==Mode.BAD?badBundle:selected==Mode.MISMATCH?mismatchBundle:selected==Mode.WRONG_CATALOG?wrongCatalogBundle:goodBundle).clone();if(selected==Mode.TAMPER_BUNDLE)payload[payload.length/2]^=1;}
+            if(path.equals("/manifest")){manifestRequests++;payload=(selected==Mode.BAD?badManifest:selected==Mode.MISMATCH?mismatchManifest:selected==Mode.WRONG_CATALOG?wrongCatalogManifest:selected==Mode.WRONG_ICON_PACK?wrongIconManifest:goodManifest).clone();if(selected==Mode.TAMPER_MANIFEST)payload[payload.length/2]^=1;}
+            else if(path.equals("/payload")){bundleRequests++;payload=(selected==Mode.BAD?badBundle:selected==Mode.MISMATCH?mismatchBundle:selected==Mode.WRONG_CATALOG?wrongCatalogBundle:selected==Mode.WRONG_ICON_PACK?wrongIconBundle:goodBundle).clone();if(selected==Mode.TAMPER_BUNDLE)payload[payload.length/2]^=1;}
             else throw new IOException("unexpected fixture path");
             out.write(("HTTP/1.1 200 OK\r\nContent-Length: "+payload.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             for(int i=0;i<payload.length;i+=8192){out.write(payload,i,Math.min(8192,payload.length-i));}out.flush();
@@ -170,6 +171,10 @@ public class FusaTourOtaIntegrationTest {
             waitFor(s,"!!document.querySelector('[data-fusa-ota-download]:not([disabled])')");tap(s,"[data-fusa-ota-download]");
             waitFor(s,"!!document.querySelector('[data-fusa-ota-check]:not([disabled])')&&document.querySelector('[data-fusa-ota-message]')?.textContent.includes('La descarga no pudo validarse.')");
             status(s);assertEquals("true",eval(s,"window.__otaStatus.revision===0&&!window.__otaStatus.pending"));
+            server.mode=FixtureServer.Mode.WRONG_ICON_PACK;tap(s,"[data-fusa-ota-check]");
+            waitFor(s,"!!document.querySelector('[data-fusa-ota-download]:not([disabled])')");tap(s,"[data-fusa-ota-download]");
+            waitFor(s,"!!document.querySelector('[data-fusa-ota-check]:not([disabled])')&&document.querySelector('[data-fusa-ota-message]')?.textContent.includes('La descarga no pudo validarse.')");
+            status(s);assertEquals("true",eval(s,"window.__otaStatus.revision===0&&!window.__otaStatus.pending"));
             server.mode=FixtureServer.Mode.GOOD;tap(s,"[data-fusa-ota-check]");
             waitFor(s,"!!document.querySelector('[data-fusa-ota-download]:not([disabled])')");tap(s,"[data-fusa-ota-download]");
             waitFor(s,"!!document.querySelector('[data-fusa-ota-activate]:not([disabled])')");
@@ -186,7 +191,7 @@ public class FusaTourOtaIntegrationTest {
             FusaMediaWebViewTest.assertMedia(s);assertPreferences(s,expected);
             openSettings(s);connectFixture(s,server);status(s);
             assertEquals("true",eval(s,"window.__otaStatus.revision===2&&!window.__otaStatus.pending"));
-            assertTrue(server.manifestRequests>=6&&server.redirectRequests>=5&&server.bundleRequests>=5);
+            assertTrue(server.manifestRequests>=7&&server.redirectRequests>=6&&server.bundleRequests>=6);
             assertEquals(2,inst.getTargetContext().getPackageManager().getPackageInfo("dev.osmanjimenez.fusatour",0).getLongVersionCode());
         }
     }

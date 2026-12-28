@@ -20,15 +20,18 @@ import org.json.JSONObject;
 /** Native-only immutable media. Never consult a downloaded bundle or external filesystem. */
 public final class FusaTourAssetPack {
     private static final String ROOT = "fusatour-media/";
+    private static final String ICON_ROOT = "fusatour-icons/";
+    private static final String ICON_PREFIX = "/assets/taiga-ui/icons/";
     private final AssetManager assets;
-    private volatile Map<String, Entry> index;
+    private volatile Map<String, Entry> index, iconIndex;
     private final java.util.Set<String> verified = ConcurrentHashMap.newKeySet();
     public FusaTourAssetPack(AssetManager assets) { this.assets = assets; }
 
     static boolean reserved(String path) {
         if (path == null) return false;
         String p = path.toLowerCase(java.util.Locale.ROOT);
-        return p.equals("/images") || p.startsWith("/images/") || p.startsWith("/images%") || p.startsWith("/images\\");
+        return p.equals("/images") || p.startsWith("/images/") || p.startsWith("/images%") || p.startsWith("/images\\") ||
+            p.equals("/assets/taiga-ui/icons") || p.startsWith(ICON_PREFIX) || p.startsWith("/assets/taiga-ui/icons%") || p.startsWith("/assets/taiga-ui/icons\\");
     }
     static boolean safePath(String path) {
         if (path == null || path.length() > 512 || !path.startsWith("/images/")) return false;
@@ -39,16 +42,24 @@ public final class FusaTourAssetPack {
         }
         return true;
     }
+    static boolean safeIconPath(String path) {
+        if(path==null||path.length()>512||!path.startsWith(ICON_PREFIX)||!path.endsWith(".svg"))return false;
+        for(String segment:path.substring(ICON_PREFIX.length()).split("/",-1))
+            if(segment.equals(".")||segment.equals("..")||!segment.matches("[A-Za-z0-9_.-]+"))return false;
+        return true;
+    }
     public static String requestPath(Uri uri) {
         if(uri.getEncodedQuery()!=null||uri.getEncodedFragment()!=null)return null;
         String raw = uri.getEncodedPath(), decoded = uri.getPath();
-        if (raw == null || !safePath(decoded) ||
+        boolean icon=safeIconPath(decoded);
+        if (raw == null || !(safePath(decoded)||icon) || (icon&&!raw.equals(decoded)) ||
             raw.matches("(?is).*(?:%(?:2f|5c|25|00)|%(?![0-9a-f]{2})).*")) return null;
         // No escaped traversal segments; no second decode or filesystem normalization.
         return decoded;
     }
     private static String mime(String path) {
         String p = path.toLowerCase(java.util.Locale.ROOT);
+        if (safeIconPath(path)) return "image/svg+xml";
         if (p.endsWith(".jpg")) return "image/jpeg";
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".webp")) return "image/webp";
@@ -61,14 +72,16 @@ public final class FusaTourAssetPack {
             this.name=name; this.mime=mime; this.hash=hash; this.size=size;
         }
     }
-    private synchronized Map<String,Entry> manifest() throws Exception {
-        if (index != null) return index;
+    private synchronized Map<String,Entry> manifest(boolean icon) throws Exception {
+        Map<String,Entry> cached=icon?iconIndex:index;
+        if(cached!=null)return cached;
+        String root=icon?ICON_ROOT:ROOT;
         byte[] bytes;
-        try(InputStream stream=assets.open(ROOT+"manifest.json")) {
+        try(InputStream stream=assets.open(root+"manifest.json")) {
             ByteArrayOutputStream out=new ByteArrayOutputStream();
             byte[] buffer=new byte[4096]; int n;
             while((n=stream.read(buffer))!=-1) {
-                if(out.size()+n>256*1024) throw new IOException("manifest too large");
+                if(out.size()+n>(icon?2*1024*1024:256*1024)) throw new IOException("manifest too large");
                 out.write(buffer,0,n);
             }
             bytes=out.toByteArray();
@@ -84,17 +97,19 @@ public final class FusaTourAssetPack {
         JSONObject manifest=new JSONObject(canonical);
         JSONArray entries=manifest.getJSONArray("entries");
         if(manifest.getInt("schema")!=1||!manifest.getString("packVersion").matches("[0-9a-f]{64}")||
-            entries.length()!=172) throw new IOException("pack schema/count");
+            entries.length()!=(icon?4337:172)) throw new IOException("pack schema/count");
         Map<String,Entry> result=new HashMap<>();
         for(int i=0;i<entries.length();i++) {
             JSONObject item=entries.getJSONObject(i);
             String path=item.getString("path"), type=item.getString("mime"), hash=item.getString("sha256");
             long size=item.getLong("bytes");
-            if(!safePath(path)||!type.equals(mime(path))||!hash.matches("[0-9a-f]{64}")||
-                size<3||size>16*1024*1024||result.containsKey(path)) throw new IOException("invalid entry");
-            result.put(path,new Entry(ROOT+path.substring(1),type,hash,size));
+            if(!(icon?safeIconPath(path):safePath(path))||!type.equals(mime(path))||!hash.matches("[0-9a-f]{64}")||
+                size<(icon?5:3)||size>(icon?256*1024:16*1024*1024)||result.containsKey(path)) throw new IOException("invalid entry");
+            result.put(path,new Entry(root+path.substring(1),type,hash,size));
         }
-        index=Collections.unmodifiableMap(result); return index;
+        Map<String,Entry> immutable=Collections.unmodifiableMap(result);
+        if(icon)iconIndex=immutable;else index=immutable;
+        return immutable;
     }
     private void verify(Entry e) throws Exception {
         if(verified.contains(e.name)) return;
@@ -125,14 +140,23 @@ public final class FusaTourAssetPack {
         if(!"GET".equals(request.getMethod())) return deny(405,"Method Not Allowed");
         String path=requestPath(uri);
         if(path==null) return deny(404,"Not Found");
+        boolean icon=safeIconPath(path);
+        if(icon){
+            if(request.isForMainFrame())return deny(404,"Not Found");
+            for(Map.Entry<String,String> h:request.getRequestHeaders().entrySet()){
+                if("Sec-Fetch-Dest".equalsIgnoreCase(h.getKey())&&h.getValue()!=null&&
+                   h.getValue().matches("(?i)document|frame|iframe|object|embed"))return deny(404,"Not Found");
+            }
+        }
         try {
-            Entry e=manifest().get(path);
+            Entry e=manifest(icon).get(path);
             if(e==null) return deny(404,"Not Found");
             verify(e); // APK bytes cannot be replaced by a mutable downloaded web bundle.
             Map<String,String> headers=new HashMap<>();
             headers.put("Content-Length",Long.toString(e.size));
             headers.put("X-Content-Type-Options","nosniff");
             headers.put("Cache-Control","no-cache");
+            if(icon) headers.put("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; sandbox");
             // Full 200 response even with Range; ordinary panorama/image fetch works without partial streams.
             return new WebResourceResponse(e.mime,null,200,"OK",headers,assets.open(e.name,AssetManager.ACCESS_STREAMING));
         } catch(Exception refused) {

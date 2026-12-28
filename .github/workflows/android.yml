@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   chromium:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
       NG_CLI_ANALYTICS: 'false'
@@ -28,7 +28,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci --no-audit --no-fund
       - run: npm test -- --watch=false
-      - run: node --test scripts/fusatour-media-pack.test.mjs scripts/android-debug-release.test.mjs
+      - run: node --test scripts/fusatour-media-pack.test.mjs scripts/fusatour-icon-pack.test.mjs scripts/android-debug-release.test.mjs
       - run: npm run build
       - run: test -f dist/fusatour/browser/sitemap.xml
       - run: npm run build:android

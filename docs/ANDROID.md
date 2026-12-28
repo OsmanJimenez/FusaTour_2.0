@@ -25,8 +25,8 @@ APK default y AOSP real obligatorio. La variante fixture PR usa llaves
 desechables y pruebas reales de pack/rechazo/rollback; nunca se adjunta su APK
 ni bundle como artefacto público. El APK ordinario tampoco se publica aquí.
 El preview completo conserva las imágenes en dist/fusatour-android-full/browser;
-el APK genera un root web separado y un pack inmutable de 172 imágenes en
-AssetManager, servido bajo el mismo https://localhost/images. No modifica
+el APK genera un root web separado y packs inmutables de 172 imágenes y los 4.337 iconos completos de Taiga UI en
+AssetManager, servidos bajo los mismos paths HTTPS localhost /images y /assets/taiga-ui/icons. No modifica
 las fotografías del repositorio ni el build web para Pages.
 
 ### Publicación Android y LiveUpdate

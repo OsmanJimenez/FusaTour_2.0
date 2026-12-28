@@ -41,10 +41,10 @@ test('OTA web validation rejects any duplicate media and changed native pack',as
      await writeFile(join(data,file),JSON.stringify(content));
    const manifest=await inspectImages(media);
    await mkdir(join(web,'images'));await writeFile(join(web,'images','bad.jpg'),'fake');
-   await assert.rejects(validateWebPack(web,manifest,media),/must not contain media/);
+   await assert.rejects(validateWebPack(web,manifest,media,'a'.repeat(64)),/must not contain media/);
    await rm(join(web,'images'),{recursive:true});
-   await validateWebPack(web,manifest,media);
+   await validateWebPack(web,manifest,media,'a'.repeat(64));
    await writeFile(join(media,'Fondo.webp'),Buffer.from('RIFF1111WEBP'));
-   await assert.rejects(validateWebPack(web,manifest,media),/requires new APK/);
+   await assert.rejects(validateWebPack(web,manifest,media,'a'.repeat(64)),/requires new APK/);
  }finally{await rm(dir,{recursive:true,force:true});}
 });

@@ -13,12 +13,13 @@ const pristine='e6acb9732aec7588efde97250896fe8bdd8757621cd79ddad05be8b9fe8e4a9d
 const base='b7a9f9947acdb93f9a0aa30843f72a3fcdc2dd8e2b0c7c0aa2bb84a6046779ee';
 const policyPath=path.join(dir,'FusaTourOtaPackPolicy.java'),target=path.join(dir,'CapgoUpdater.java');
 const policy=fs.readFileSync(path.join(here,'FusaTourOtaPackPolicy.java'),'utf8');
-if(hash(policy)!=='0ad1cca64321e8cf8cc4c20aa7ae52259ec858112bd2910e2e39524227ab9895')throw Error('FusaTour pack policy source hash drift');
+if(hash(policy)!=='bf9f274a5d565a56168e751caae4cd5f75d97995538ffbe3d9876b2bf258d805')throw Error('FusaTour pack policy source hash drift');
 const before='                if(this.photoLayraLocalOnly) PhotoLayraLocalPolicy.validateArchive(downloaded);';
 const after=`                if(this.photoLayraLocalOnly) {
                     PhotoLayraLocalPolicy.validateArchive(downloaded);
-                    try(java.io.InputStream pack=this.context().getApplicationContext().getAssets().open("fusatour-media/manifest.json")) {
-                        FusaTourOtaPackPolicy.validateArchive(downloaded,pack);
+                    try(java.io.InputStream pack=this.context().getApplicationContext().getAssets().open("fusatour-media/manifest.json");
+                        java.io.InputStream icons=this.context().getApplicationContext().getAssets().open("fusatour-icons/manifest.json")) {
+                        FusaTourOtaPackPolicy.validateArchive(downloaded,pack,icons);
                     }
                 }`;
 const exact=(s,from,to)=>{if(s.split(from).length!==2)throw Error('FusaTour exact Capgo anchor drift');return s.replace(from,to);};

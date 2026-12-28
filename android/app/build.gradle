@@ -64,12 +64,17 @@ if (photoLayraOtaEnabled) {
 def mediaRoot = rootProject.file('../.native-media-pack/assets')
 def mediaDir = new File(mediaRoot, 'fusatour-media')
 def mediaManifest = new File(mediaDir, 'manifest.json')
+def iconDir = new File(mediaRoot, 'fusatour-icons')
+def iconManifest = new File(iconDir, 'manifest.json')
 def webMetadata = file('src/main/assets/public/fusa-native-pack.json')
-if (!mediaManifest.isFile() || !webMetadata.isFile()) throw new GradleException('Run npm run android:sync to stage the immutable FusaTour media pack')
+if (!mediaManifest.isFile() || !iconManifest.isFile() || !webMetadata.isFile()) throw new GradleException('Run npm run android:sync to stage the immutable FusaTour media pack')
 def media = new JsonSlurper().parse(mediaManifest)
 def web = new JsonSlurper().parse(webMetadata)
+def icons = new JsonSlurper().parse(iconManifest)
 if (media.schema != 1 || media.entries.size() != 172 || !(media.packVersion ==~ /[a-f0-9]{64}/) ||
-    web.schema != 1 || web.packVersion != media.packVersion || file('src/main/assets/public/images').exists()) {
+    icons.schema != 1 || icons.entries.size() != 4337 || !(icons.packVersion ==~ /[a-f0-9]{64}/) ||
+    web.schema != 1 || web.packVersion != media.packVersion || web.iconPackVersion != icons.packVersion ||
+    file('src/main/assets/public/images').exists() || file('src/main/assets/public/assets/taiga-ui/icons').exists()) {
     throw new GradleException('Stale/invalid native media pack or duplicate web assets')
 }
 def seenMedia = new HashSet()
@@ -85,6 +90,19 @@ media.entries.each { entry ->
 }
 def actualFiles = fileTree(mediaDir).files
 if (actualFiles.size() != 173) throw new GradleException('Unexpected file in immutable asset pack')
+def seenIcons = new HashSet()
+icons.entries.each { entry ->
+    if (!(entry.path instanceof String) || !entry.path.startsWith('/assets/taiga-ui/icons/') ||
+        !entry.path.endsWith('.svg') || entry.mime != 'image/svg+xml' ||
+        !seenIcons.add(entry.path) || !(entry.sha256 ==~ /[a-f0-9]{64}/)) throw new GradleException('Unsafe/duplicate icon entry')
+    def asset = new File(iconDir, entry.path.substring(1))
+    if (!asset.canonicalFile.toPath().startsWith(new File(iconDir, 'assets/taiga-ui/icons').canonicalFile.toPath()) ||
+        !asset.isFile() || asset.length() != entry.bytes) throw new GradleException('Missing/changed native icon')
+    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    asset.withInputStream { input -> byte[] buffer = new byte[8192]; int count; while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count) }
+    if (digest.digest().encodeHex().toString() != entry.sha256) throw new GradleException('Native icon hash changed')
+}
+if (fileTree(iconDir).files.size() != 4338) throw new GradleException('Unexpected file in immutable icon pack')
 def capacitorServer = rootProject.file('../node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java')
 def capacitorPack = rootProject.file('../node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/FusaTourAssetPack.java')
 if (!capacitorServer.isFile() || !capacitorServer.text.contains('fusaTourAssetPack.intercept(request)') ||
@@ -125,6 +143,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 2
         buildConfigField 'String', 'FUSATOUR_MEDIA_PACK_VERSION', JsonOutput.toJson(media.packVersion)
+        buildConfigField 'String', 'FUSATOUR_ICON_PACK_VERSION', JsonOutput.toJson(icons.packVersion)
         versionName "0.1.0"
         buildConfigField 'boolean', 'PHOTOLAYRA_OTA_ENABLED', photoLayraOtaEnabled.toString()
         buildConfigField 'boolean', 'PHOTOLAYRA_OTA_FIXTURE', photoLayraOtaFixture.toString()

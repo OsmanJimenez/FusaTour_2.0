@@ -4,6 +4,7 @@ import {cp,lstat,mkdir,readFile,realpath,rename,rm,writeFile,mkdtemp} from 'node
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {makePack,inspectImages,validateWebPack} from './fusatour-media-pack.mjs';
+import {makeIconPack} from './fusatour-icon-pack.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dist=join(root,'dist');
@@ -30,13 +31,14 @@ try {
  const packTemp=join(temp,'pack'), webTemp=join(temp,'native');
  await mkdir(join(packTemp,'assets'),{recursive:true});await mkdir(webTemp);
  const manifest=await makePack(join(root,'public'),join(packTemp,'assets/fusatour-media'));
+ const icons=await makeIconPack(join(root,'node_modules/@osmanjimenez/atralume/assets/taiga-ui/icons'),join(full,'assets/taiga-ui/icons'),join(packTemp,'assets/fusatour-icons'));
  const compiled=await inspectImages(join(full,'images'));
  if(compiled.packVersion!==manifest.packVersion) throw Error('Built preview media differs from source pack');
  await cp(full,join(webTemp,'browser'),{recursive:true,filter:src=>{
    const rel=src.slice(full.length+1).replaceAll('\\','/');
-   return rel!=='images'&&!rel.startsWith('images/');
+   return rel!=='images'&&!rel.startsWith('images/')&&rel!=='assets/taiga-ui/icons'&&!rel.startsWith('assets/taiga-ui/icons/');
  }});
- await validateWebPack(join(webTemp,'browser'),manifest,join(root,'public/images'));
+ await validateWebPack(join(webTemp,'browser'),manifest,join(root,'public/images'),icons.packVersion);
  await writeFile(join(packTemp,marker),tag,{flag:'wx'});
  await writeFile(join(webTemp,marker),tag,{flag:'wx'});
  // Check both replacement permissions before deleting either generated root.
@@ -46,5 +48,5 @@ try {
  }catch(e){if(e.code!=='ENOENT')throw e;try{await lstat(path);throw Error('Generated output missing marker: '+path);}catch(x){if(x.code!=='ENOENT')throw x;}}
  await releaseGenerated(pack);await releaseGenerated(native);
  await rename(packTemp,pack);await rename(webTemp,native);
- console.log('Native media pack '+manifest.packVersion+'; '+manifest.entries.length+' immutable entries; web media removed');
+ console.log('Native media pack '+manifest.packVersion+'; '+manifest.entries.length+' immutable entries; '+icons.entries.length+' immutable SVG icons; icon pack '+icons.packVersion+'; web media/icons removed');
 }finally{await rm(temp,{recursive:true,force:true});}
