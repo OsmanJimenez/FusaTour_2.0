@@ -9,7 +9,7 @@ La variante Android empaqueta una compilación Angular CSR local; no depende de 
 - Node.js 24 (npm 11), JDK **21 completo** (con `javac`), Android SDK platform **37.0** y Build Tools **36.0.0**.
 - Capacitor core/Android/CLI **9.2.1**, plugins oficiales App/Browser/Share **9.0.3** (MIT);
   Android Gradle Plugin 9.4.1 y wrapper Gradle 9.8.2 con checksum oficial.
-- Identidad: `dev.osmanjimenez.fusatour`, `versionCode 1`, `versionName 0.1.0`, `minSdk 26`, `targetSdk 37`.
+- Identidad: `dev.osmanjimenez.fusatour`, `versionCode 2` (preparación interna; pública anterior code 1), `versionName 0.1.0`, `minSdk 26`, `targetSdk 37`.
 
 ```sh
 npm ci
@@ -20,46 +20,27 @@ npm run android:apk    # Sin claves; APK de depuración (incluye compilación y 
 ```
 
 Salida: `android/app/build/outputs/apk/debug/app-debug.apk`.
-El workflow **Validate Android APK** ejecuta las pruebas y compila un APK debug
-en PRs afectados y manualmente; adjunta el APK como artefacto del workflow,
-no como archivo del repositorio ni como publicación en Play Store.
+El workflow **FusaTour · Web and Android QA** ejecuta Chromium, unitarias,
+APK default y AOSP real obligatorio. La variante fixture PR usa llaves
+desechables y pruebas reales de pack/rechazo/rollback; nunca se adjunta su APK
+ni bundle como artefacto público. El APK ordinario tampoco se publica aquí.
+El preview completo conserva las imágenes en dist/fusatour-android-full/browser;
+el APK genera un root web separado y un pack inmutable de 172 imágenes en
+AssetManager, servido bajo el mismo https://localhost/images. No modifica
+las fotografías del repositorio ni el build web para Pages.
 
-### Prerelease pública debug temporal
+### Publicación Android y LiveUpdate
 
-Además del artefacto CI (retención de 3 días), el marcador versionado
-`android/debug-release.json` inicia una prerelease pública **únicamente cuando
-se modifica y se integra en `main`**. Una ejecución manual y los PR normales
-conservan la compilación de verificación, pero nunca publican. Antes de
-publicar se comprueba el APK exacto del trabajo de compilación (SHA-256,
-identidad, versiones, manifest debuggable y firma Android Debug v2).
-La CI intenta ejecutar la prueba instrumentada del catálogo en un emulador
-AOSP API35 (fallback API34), valida el inicio de MainActivity y conserva
-su log. Si la infraestructura no está disponible lo indica explícitamente;
-si una instalación, prueba o inicio reales fallan, bloquea la publicación.
-
-El nombre previsto de la primera prueba es `android-debug-0.1.0-preview.1`,
-con archivos `fusatour-0.1.0-debug.apk` y `SHA256.txt`. Todavía no se afirma
-que estén publicados: la descarga directa se comunica al confirmar la release
-remota. No se marca como latest ni se reutiliza un tag, incluso si corresponde
-a la misma versión. Se crea un borrador, verifica ambos hashes y solo
-entonces publica la prerelease. Si queda un borrador/tag incompleto por un
-fallo externo, el titular debe revisarlo; no se borra ni sobrescribe
-automáticamente. Para otra compilación autorizada, aumenta `preview` y
-sincroniza `versionName/versionCode` del marcador con las versiones de la app.
-
-Las compilaciones debug pueden usar certificados diferentes y **no garantizan
-actualización sobre una instalación previa**. Desinstalar puede borrar las
-preferencias locales. Verifica SHA256.txt antes de instalar. No es una
-release comercial ni una inscripción beta de Google Play; no se configura
-una clave de firma estable.
-
-Este artefacto se firma con certificado de depuración: **no apto para distribuir en Play**.
-
-Para preparar un AAB de lanzamiento: `npm run android:aab` (sin configuración de
-firma incluida). Generar el firmado desde Android Studio o con la configuración
-privada del propietario; nunca guardar claves o credenciales en Git. Validar la
-versión, nivel API y requisitos vigentes en [Play Console Help](https://support.google.com/googleplay/android-developer/)
-antes de iniciar pruebas cerradas. No hay enlaces de inscripción ni de publicación creados.
+El marcador histórico android/debug-release.json ya **no dispara publicación**.
+La prerelease pública previa code1 permanece intacta. Una nueva APK requiere
+certificado persistente owner, code creciente, comprobación del certificado
+anterior, advertencia de migración y activación manual explícita en main.
+No configurar claves, tokens o certificados en Git. La firma debug anterior
+SHA-256 30e491e9c8e0f6876faaae6a38537fc4158b4b0c4c58107b9761d322b36517a9
+no garantiza compatibilidad con otro certificado: conserva y verifica
+preferencias antes de una eventual reinstalación manual. No hay publicación
+nueva en este cambio ni compatibilidad asumida con Play App Signing.
+Ver [LiveUpdate FusaTour](LIVEUPDATE_FUSATOUR.md).
 
 ## Validación visual reproducible
 

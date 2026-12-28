@@ -87,7 +87,7 @@ Abre **[http://localhost:4200](http://localhost:4200)** en tu navegador.
 
 ## Android (APK de evaluación)
 
-El mismo proyecto genera una app Android local mediante Capacitor 9, sin reemplazar la web SSG. Ejecuta `npm run android:apk` con JDK 21 y SDK Android 37.0. Consulta [compilación, permisos, pruebas y preparación de distribución](docs/ANDROID.md). El [workflow de Android](.github/workflows/android.yml) genera un APK debug como artefacto. Una modificación explícita de `android/debug-release.json` fusionada a `main` habilita una **prerelease pública temporal de prueba** con el APK debug y su SHA-256 verificados; no publica en Google Play, no firma para producción y los pushes normales no generan releases. La primera descarga se anunciará cuando su publicación esté confirmada.
+El mismo proyecto genera una app Android local mediante Capacitor 9, sin reemplazar la web SSG. Ejecuta `npm run android:apk` con JDK 21 y SDK Android 37.0. Consulta [compilación, permisos, pruebas y preparación de distribución](docs/ANDROID.md). El [workflow de Android](.github/workflows/android.yml) verifica APK offline y AOSP real, incluido LiveUpdate opt-in con fixtures efímeros no publicables. La publicación automática por marcador histórico se suspende; la release pública anterior no cambia. La nueva distribución requiere certificado persistente y flag explícito del propietario. Véase [LiveUpdate y pack local](docs/LIVEUPDATE_FUSATOUR.md).
 
 ## Estructura del proyecto
 

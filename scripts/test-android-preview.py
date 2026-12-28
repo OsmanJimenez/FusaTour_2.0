@@ -54,6 +54,7 @@ with sync_playwright() as pw:
         assert page.locator('html').get_attribute('class').find('native-android')>=0
         assert ('dark' in page.locator('html').get_attribute('class').split())==(scheme=='dark')
         assert page.locator('canvas').count()>=1
+        expect(page.locator('[data-fusa-ota-open]')).to_have_count(0)
         assert_local(requests)
         view=width_ok(page)
         if width==390 and scheme=='light':

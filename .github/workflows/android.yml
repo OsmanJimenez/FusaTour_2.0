@@ -1,45 +1,52 @@
-name: Validate Android APK
-
+name: FusaTour · Web and Android QA
 on:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'public/**'
-      - 'android/**'
-      - 'scripts/**'
-      - 'capacitor.config.ts'
-      - 'angular.json'
-      - 'tsconfig*.json'
-      - 'package*.json'
-      - '.github/workflows/android.yml'
-  push:
     branches: [main]
-    paths:
-      - 'android/debug-release.json'
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+  group: fusatour-android-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  apk:
+  chromium:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
       NG_CLI_ANALYTICS: 'false'
-    outputs:
-      apk_sha256: ${{ steps.inspect.outputs.sha256 }}
-      runtime_status: ${{ steps.runtime.outputs.status }}
-      runtime_api: ${{ steps.runtime.outputs.api }}
-      runtime_reason: ${{ steps.runtime.outputs.reason }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- --watch=false
+      - run: node --test scripts/fusatour-media-pack.test.mjs scripts/android-debug-release.test.mjs
+      - run: npm run build
+      - run: test -f dist/fusatour/browser/sitemap.xml
+      - run: npm run build:android
+      - name: Install pinned actual Chromium QA dependencies
+        run: |
+          python -m pip install playwright==1.58.0 Pillow==12.1.1
+          python -m playwright install --with-deps chromium
+      - name: Actual browser preview at 320, 390, 768 and 1440; light/dark and local media
+        run: python scripts/test-android-preview.py
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NG_CLI_ANALYTICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -49,97 +56,74 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install fixed Android SDK tools
-        run: bash scripts/install-android-sdk-ci.sh build
-      - name: Validate original web app and unit tests
-        run: |
-          npm ci --no-audit --no-fund
-          node --test scripts/android-debug-release.test.mjs
-          npm test -- --watch=false
-          npm run build
-          test -f dist/fusatour/browser/sitemap.xml
-      - name: Build debug APK and Android instrumentation APK
-        run: |
-          npm run android:sync
-          (cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
-      - name: Inspect debug APK
-        id: inspect
-        shell: bash
-        run: |
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
-          test -s "$apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | tee /tmp/fusatour-apk-badging.txt
-          grep -q "package: name='dev.osmanjimenez.fusatour'" /tmp/fusatour-apk-badging.txt
-          grep -q "targetSdkVersion:'37'" /tmp/fusatour-apk-badging.txt
-          digest=$(sha256sum "$apk" | cut -d' ' -f1)
-          echo "$digest  $apk"
-          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
-          # A marker may intentionally remain unchanged across normal future app
-          # version bumps. Require its exact version match only for a release
-          # marker change in a PR or a marker-triggered main build.
-          validate_marker=false
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            validate_marker=true
-          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            changed=$(git diff --name-only HEAD^1 HEAD -- android/debug-release.json)
-            if [[ -n "$changed" ]]; then validate_marker=true; fi
-          fi
-          echo "release_marker=$validate_marker" >> "$GITHUB_OUTPUT"
-          if [[ "$validate_marker" == true ]]; then
-            node scripts/android-debug-release.mjs inspect "$apk" "$digest"
-          fi
-      - name: Native runtime smoke for release marker
+      - run: bash scripts/install-android-sdk-ci.sh build
+      - run: npm ci --no-audit --no-fund
+      - run: npm run android:sync
+      - name: Build default native APK and instrumentation (private, not published)
+        run: cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+      - name: Inspect identity, immutable pack, original network permission and disabled OTA
+        run: bash scripts/verify-fusa-android-ci.sh
+      - name: Mandatory AOSP actual local media pack and WebView
         id: runtime
-        if: steps.inspect.outputs.release_marker == 'true'
-        run: bash scripts/test-android-debug-emulator.sh
+        run: REQUIRE_ANDROID_RUNTIME=1 bash scripts/test-android-debug-emulator.sh
       - uses: actions/upload-artifact@v4
-        if: always() && steps.inspect.outputs.release_marker == 'true'
+        if: always()
         with:
-          name: fusatour-android-runtime-log
-          path: ${{ runner.temp }}/fusatour-runtime.log
+          name: fusatour-native-qa
+          path: |
+            ${{ runner.temp }}/fusatour-runtime.log
+            ${{ runner.temp }}/fusatour-*-instrumentation.txt
+            ${{ runner.temp }}/fusatour-logcat.log
           retention-days: 3
-          if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fusatour-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 3
-          if-no-files-found: error
-
-  publish-debug:
-    needs: apk
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'OsmanJimenez/FusaTour_2.0' && github.event.repository.private == false && needs.apk.result == 'success'
+          if-no-files-found: ignore
+  ota-fixture:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    concurrency:
-      group: fusatour-debug-release-publication
-      cancel-in-progress: false
+    timeout-minutes: 55
+    env:
+      NG_CLI_ANALYTICS: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install Android verification tools
-        run: bash scripts/install-android-sdk-ci.sh verify
-      - uses: actions/download-artifact@v4
-        with:
-          name: fusatour-debug-apk
-          path: ${{ runner.temp }}/fusatour-apk
-      - name: Publish verified temporary debug prerelease
+      - run: bash scripts/install-android-sdk-ci.sh build
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:android
+      - name: Materialize exact source pins and generate disposable pack-aware signed fixtures
         env:
-          GH_TOKEN: ${{ github.token }}
-          CI_APK_SHA256: ${{ needs.apk.outputs.apk_sha256 }}
-          CI_ANDROID_RUNTIME_STATUS: ${{ needs.apk.outputs.runtime_status }}
-          CI_ANDROID_RUNTIME_API: ${{ needs.apk.outputs.runtime_api }}
-          CI_ANDROID_RUNTIME_REASON: ${{ needs.apk.outputs.runtime_reason }}
-        run: bash scripts/publish-android-debug.sh
+          PHOTOLAYRA_OTA_FIXTURE: 'true'
+          FIXTURE_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node scripts/materialize-ota-runtime.mjs
+          GITHUB_SHA="$FIXTURE_SOURCE_SHA" node .ota-runtime/generated/scripts/prepare-ota-fixtures.mjs
+      - name: Verify shared native-only policy
+        run: (cd .ota-runtime/generated && bash scripts/test-capgo-hardening.sh && bash scripts/test-capgo-local-policy.sh)
+      - run: npm run android:sync
+      - name: Build isolated OTA fixture APK + native crypto tests
+        run: cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --no-daemon
+      - name: Verify isolated native identity, media and permissions
+        run: bash scripts/verify-fusa-android-ci.sh
+      - name: Mandatory AOSP actual signed pack rejection, activation, rollback and offline media
+        id: runtime
+        run: REQUIRE_ANDROID_RUNTIME=1 bash scripts/test-android-debug-emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fusatour-ota-fixture-qa
+          path: |
+            ${{ runner.temp }}/fusatour-runtime.log
+            ${{ runner.temp }}/fusatour-*-instrumentation.txt
+            ${{ runner.temp }}/fusatour-logcat.log
+          retention-days: 3
+          if-no-files-found: ignore
+# Deliberately no automatic debug publication or new public APK. Owner signing and
+# a manual publish_apk=true workflow may be added after persistent key provisioning.

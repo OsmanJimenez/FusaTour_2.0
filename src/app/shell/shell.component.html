@@ -36,6 +36,9 @@
         © {{ currentYear }} FusaTour · Desarrollado por
         <a href="https://osmanjimenez.dev" target="_blank" rel="noopener noreferrer">Osman Jiménez</a>
       </p>
+      @if (ota.enabled() && view() === 'home') {
+        <button class="ota-entry" type="button" data-fusa-ota-open (click)="openOta()" [disabled]="ota.restartLocked()">Actualizaciones de la aplicación</button>
+      }
     </footer>
 
     <nav class="bottom-nav" [attr.aria-label]="copies.bottomNavLabel">
@@ -60,6 +63,26 @@
         </span>
       </a>
     </nav>
+
+    <ng-template #otaDialog>
+      <article atrDialogContent class="ota-dialog-content" data-fusa-ota-panel>
+        <div class="ota-dialog-head">
+          <h2 atrDialogTitle>Actualizaciones</h2>
+          <button atrIconButton atrDialogClose appearance="outlined" type="button" aria-label="Cerrar actualizaciones" [disabled]="ota.restartLocked()"><atr-icon engine="tui" name="@tui.x" /></button>
+        </div>
+        <p>Versión web: <strong data-fusa-ota-version>{{ ota.webVersion() }}</strong></p>
+        <p>Las imágenes y recorridos permanecen en tu dispositivo. Solo se consulta una actualización firmada cuando la solicitas. Puedes seguir explorando sin conexión.</p>
+        @if (ota.offer(); as offer) {
+          <p>Disponible: {{ offer.version }} · {{ (offer.bytes / 1048576) | number:'1.1-1' }} MB</p>
+          <button class="ota-action" type="button" data-fusa-ota-download (click)="ota.download()" [disabled]="ota.busy() || ota.restartLocked()">Descargar y verificar</button>
+        } @else if (ota.state()?.pending) {
+          <button class="ota-action" type="button" data-fusa-ota-activate (click)="ota.activate()" [disabled]="ota.busy() || ota.restartLocked()">Reiniciar y aplicar</button>
+        } @else {
+          <button class="ota-action" type="button" data-fusa-ota-check (click)="ota.check()" [disabled]="ota.busy() || ota.restartLocked()">Buscar actualizaciones</button>
+        }
+        <p role="status" aria-live="polite" data-fusa-ota-message>{{ ota.message() }}</p>
+      </article>
+    </ng-template>
 
     <ng-template #storyDialog>
       @if (activeStory(); as storyKey) {

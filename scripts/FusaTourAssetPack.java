@@ -40,6 +40,7 @@ public final class FusaTourAssetPack {
         return true;
     }
     public static String requestPath(Uri uri) {
+        if(uri.getEncodedQuery()!=null||uri.getEncodedFragment()!=null)return null;
         String raw = uri.getEncodedPath(), decoded = uri.getPath();
         if (raw == null || !safePath(decoded) ||
             raw.matches("(?is).*(?:%(?:2f|5c|25|00)|%(?![0-9a-f]{2})).*")) return null;
@@ -72,7 +73,15 @@ public final class FusaTourAssetPack {
             }
             bytes=out.toByteArray();
         }
-        JSONObject manifest=new JSONObject(new String(bytes,StandardCharsets.UTF_8));
+        String canonical=new String(bytes,StandardCharsets.UTF_8);
+        java.util.regex.Matcher header=java.util.regex.Pattern.compile("\\A\\{\\\"schema\\\":1,\\\"packVersion\\\":\\\"([a-f0-9]{64})\\\",\\\"entries\\\":").matcher(canonical);
+        if(!header.find()||!canonical.endsWith("]}\n"))throw new IOException("invalid pack manifest shape");
+        String entryJson=canonical.substring(header.end(),canonical.length()-2);
+        byte[] actual=MessageDigest.getInstance("SHA-256").digest(entryJson.getBytes(StandardCharsets.UTF_8));
+        StringBuilder declared=new StringBuilder(64);
+        for(byte b:actual)declared.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+        if(!declared.toString().equals(header.group(1)))throw new IOException("immutable pack index digest");
+        JSONObject manifest=new JSONObject(canonical);
         JSONArray entries=manifest.getJSONArray("entries");
         if(manifest.getInt("schema")!=1||!manifest.getString("packVersion").matches("[0-9a-f]{64}")||
             entries.length()!=172) throw new IOException("pack schema/count");

@@ -29,7 +29,8 @@ public class FusaTourAssetPackFixtureTest {
         String[] bad={"https://localhost/images/%2e%2e/secret.png","https://localhost/images/foo%2fbar.png",
             "https://localhost/images/%252e%252e/foo.png","https://localhost/images/%5cfoo.png",
             "https://localhost/images/%00foo.png","https://localhost/images//foo.png",
-            "https://localhost/images/../foo.png","https://localhost/images/%GG.png"};
+            "https://localhost/images/../foo.png","https://localhost/images/%GG.png",
+            "https://localhost/images/Fondo.webp?x=1","https://localhost/images/Fondo.webp#fragment"};
         for(String url:bad) assertNull(url,FusaTourAssetPack.requestPath(Uri.parse(url)));
         assertEquals("/images/1596818672Educación.webp",FusaTourAssetPack.requestPath(Uri.parse("https://localhost/images/1596818672Educaci%C3%B3n.webp")));
         assertEquals("/images/Categorias/Ecoturismo.jpg",FusaTourAssetPack.requestPath(Uri.parse("https://localhost/images/Categorias/Ecoturismo.jpg")));

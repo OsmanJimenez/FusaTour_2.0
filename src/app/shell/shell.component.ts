@@ -13,6 +13,7 @@ import { SeoService } from '../core/services/seo.service';
 import { TourDataService } from '../core/services/tour-data.service';
 import { imageUrl } from '../core/utils/image-url';
 import { shellCopies } from './shell.copies';
+import { FusaOtaService } from '../core/native/fusa-ota.service';
 
 export type ShellView = 'home' | 'categories' | 'ranking' | 'activities' | 'detail';
 export type StoryKey = 'data' | 'events' | 'symbols' | 'food' | 'weather';
@@ -44,6 +45,9 @@ export class ShellComponent implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly browser = isPlatformBrowser(this.platformId);
 
+  readonly ota=inject(FusaOtaService);
+  @ViewChild('otaDialog') otaDialog?: TemplateRef<unknown>;
+
   @ViewChild('storyDialog') storyDialog?: TemplateRef<unknown>;
 
   readonly copies = shellCopies;
@@ -68,6 +72,7 @@ export class ShellComponent implements OnDestroy {
         this.catalogue.set(catalogue);
         this.syncView();
         this.seo.update(this.router.url, catalogue);
+        this.ota.start(catalogue);
       },
       error: () => this.showToast(this.copies.loadError),
     });
@@ -120,6 +125,12 @@ export class ShellComponent implements OnDestroy {
     this.dialog
       .open(this.storyDialog, { label: this.story(key).title, autoFocus: 'first-tabbable' })
       .afterClosed.subscribe(() => this.activeStory.set(null));
+  }
+
+  openOta(): void {
+    if (!this.otaDialog || !this.ota.canOpen()) return;
+    this.dialog.open(this.otaDialog,{label:'Actualizaciones de FusaTour',autoFocus:'first-tabbable'})
+      .afterClosed.subscribe(()=>{if(!this.ota.restartLocked())void this.ota.refresh();});
   }
 
   private syncView(): void {
