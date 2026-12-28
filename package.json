@@ -8,10 +8,11 @@
     "postbuild": "node scripts/stamp-sitemap.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "build:android": "ng run fusatour:native:production",
-    "android:sync": "npm run build:android && cap sync android",
+    "build:android": "ng run fusatour:native:production && node scripts/prepare-native-media.mjs && node scripts/check-fusa-ota-budget.mjs",
+    "android:sync": "npm run build:android && node scripts/materialize-ota-runtime.mjs && cap sync android && node scripts/patch-fusatour-capacitor-media.mjs && node scripts/patch-ota-runtime.mjs",
     "android:apk": "npm run android:sync && node scripts/android-gradle.mjs assembleDebug",
-    "android:aab": "npm run android:sync && node scripts/android-gradle.mjs bundleRelease"
+    "android:aab": "npm run android:sync && node scripts/android-gradle.mjs bundleRelease",
+    "prepare:native-media": "node scripts/prepare-native-media.mjs"
   },
   "private": true,
   "packageManager": "npm@11.19.1",
@@ -29,6 +30,7 @@
     "@capacitor/browser": "9.0.3",
     "@capacitor/core": "9.2.1",
     "@capacitor/share": "9.0.3",
+    "@capgo/capacitor-updater": "9.1.9",
     "@osmanjimenez/atralume": "^0.2.5",
     "@photo-sphere-viewer/core": "^5.15.1",
     "@photo-sphere-viewer/gyroscope-plugin": "^5.15.1",

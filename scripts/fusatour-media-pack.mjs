@@ -119,7 +119,7 @@ export async function validateWebPack(webDir, manifest, mediaSourceDir) {
   const files=await scan(root);
   if(files.some(p=>p.toLowerCase()==='images'||p.toLowerCase().startsWith('images/'))) throw new Error('OTA web bundle must not contain media pack');
   const packMetadata={schema:PACK_SCHEMA,packVersion:manifest.packVersion};
-  await writeFile(join(root,'fusatour-native-media.json'),JSON.stringify(packMetadata)+'\n',{flag:'wx'});
+  await writeFile(join(root,'fusa-native-pack.json'),JSON.stringify(packMetadata)+'\n',{flag:'wx'});
   return packMetadata;
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

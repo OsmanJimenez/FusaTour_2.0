@@ -9,8 +9,11 @@ import java.io.InputStream;
 import java.util.Collections;
 import java.util.Map;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-/** Copy to app/src/androidTest/java/com/getcapacitor only in a packed QA APK. */
+/** Verify exact built APK pack and request denials. */
+@RunWith(AndroidJUnit4.class)
 public class FusaTourAssetPackFixtureTest {
     private static WebResourceRequest request(String url) {
         return new WebResourceRequest() {

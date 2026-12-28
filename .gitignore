@@ -48,3 +48,7 @@ Thumbs.db
 *.jks
 *.keystore
 key.properties
+
+# Generated native pack and optional pinned OTA runtime
+/.native-media-pack/
+/.ota-runtime/

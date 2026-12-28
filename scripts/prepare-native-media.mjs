@@ -1,0 +1,50 @@
+/** Create an isolated native web root + immutable APK media pack.
+ * The original browser preview and project media are never modified. */
+import {cp,lstat,mkdir,readFile,realpath,rename,rm,writeFile,mkdtemp} from 'node:fs/promises';
+import {join,resolve,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {makePack,inspectImages,validateWebPack} from './fusatour-media-pack.mjs';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const dist=join(root,'dist');
+const full=join(dist,'fusatour-android-full','browser');
+const native=join(dist,'fusatour-android');
+const pack=join(root,'.native-media-pack');
+const marker='.fusatour-generated';
+const tag='FusaTour native media split schema 1\n';
+async function assertDir(path) {
+ const s=await lstat(path);
+ if(!s.isDirectory()||s.isSymbolicLink()||await realpath(path)!==resolve(path)) throw Error('Generated path redirected: '+path);
+}
+async function releaseGenerated(path) {
+ try{await assertDir(path);}
+ catch(e){if(e.code==='ENOENT')return;throw e;}
+ if(await readFile(join(path,marker),'utf8')!==tag) throw Error('Refusing to replace non-generated path: '+path);
+ await rm(path,{recursive:true});
+}
+await assertDir(dist);
+await assertDir(full);
+await assertDir(join(root,'public'));
+let temp=await mkdtemp(join(dist,'.fusatour-split-'));
+try {
+ const packTemp=join(temp,'pack'), webTemp=join(temp,'native');
+ await mkdir(join(packTemp,'assets'),{recursive:true});await mkdir(webTemp);
+ const manifest=await makePack(join(root,'public'),join(packTemp,'assets/fusatour-media'));
+ const compiled=await inspectImages(join(full,'images'));
+ if(compiled.packVersion!==manifest.packVersion) throw Error('Built preview media differs from source pack');
+ await cp(full,join(webTemp,'browser'),{recursive:true,filter:src=>{
+   const rel=src.slice(full.length+1).replaceAll('\\','/');
+   return rel!=='images'&&!rel.startsWith('images/');
+ }});
+ await validateWebPack(join(webTemp,'browser'),manifest,join(root,'public/images'));
+ await writeFile(join(packTemp,marker),tag,{flag:'wx'});
+ await writeFile(join(webTemp,marker),tag,{flag:'wx'});
+ // Check both replacement permissions before deleting either generated root.
+ for(const path of [pack,native])try{
+   await assertDir(path);
+   if(await readFile(join(path,marker),'utf8')!==tag)throw Error('Refusing non-generated output: '+path);
+ }catch(e){if(e.code!=='ENOENT')throw e;try{await lstat(path);throw Error('Generated output missing marker: '+path);}catch(x){if(x.code!=='ENOENT')throw x;}}
+ await releaseGenerated(pack);await releaseGenerated(native);
+ await rename(packTemp,pack);await rename(webTemp,native);
+ console.log('Native media pack '+manifest.packVersion+'; '+manifest.entries.length+' immutable entries; web media removed');
+}finally{await rm(temp,{recursive:true,force:true});}

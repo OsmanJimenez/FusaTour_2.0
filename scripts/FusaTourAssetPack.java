@@ -18,12 +18,12 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Native-only immutable media. Never consult a downloaded bundle or external filesystem. */
-final class FusaTourAssetPack {
+public final class FusaTourAssetPack {
     private static final String ROOT = "fusatour-media/";
     private final AssetManager assets;
     private volatile Map<String, Entry> index;
     private final java.util.Set<String> verified = ConcurrentHashMap.newKeySet();
-    FusaTourAssetPack(AssetManager assets) { this.assets = assets; }
+    public FusaTourAssetPack(AssetManager assets) { this.assets = assets; }
 
     static boolean reserved(String path) {
         if (path == null) return false;
@@ -39,7 +39,7 @@ final class FusaTourAssetPack {
         }
         return true;
     }
-    static String requestPath(Uri uri) {
+    public static String requestPath(Uri uri) {
         String raw = uri.getEncodedPath(), decoded = uri.getPath();
         if (raw == null || !safePath(decoded) ||
             raw.matches("(?is).*(?:%(?:2f|5c|25|00)|%(?![0-9a-f]{2})).*")) return null;
@@ -106,7 +106,7 @@ final class FusaTourAssetPack {
         return new WebResourceResponse("text/plain","UTF-8",code,reason,
             Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
     }
-    WebResourceResponse intercept(WebResourceRequest request) {
+    public WebResourceResponse intercept(WebResourceRequest request) {
         Uri uri=request.getUrl();
         if(!reserved(uri.getEncodedPath())&&!reserved(uri.getPath())) return null;
         // The route belongs solely to the native HTTPS virtual server, not external hosts.

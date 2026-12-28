@@ -18,7 +18,7 @@ parser.add_argument('--width', type=int, choices=[320,390,768,1440])
 parser.add_argument('--write-screenshots', action='store_true')
 args = parser.parse_args()
 project = Path(__file__).resolve().parent.parent
-root = project / 'dist/fusatour-android/browser'
+root = project / 'dist/fusatour-android-full/browser'
 if not (root / 'index.html').exists():
     raise SystemExit('Run npm run build:android first')
 s=ThreadingHTTPServer(('127.0.0.1',0),partial(Spa,directory=root))
