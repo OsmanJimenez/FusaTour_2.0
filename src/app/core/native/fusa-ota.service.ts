@@ -87,7 +87,7 @@ export class FusaOtaService{
   if(!this.enabled()||this.busy()||this.state()?.pending||this.restartLocked())return;
   this.busy.set(true);this.offer.set(null);this.message.set('');
   try{const x=await native.check();if(x.available){this.offer.set(x);this.message.set('Hay una actualización web firmada disponible.');}
-   else this.message.set(x.reason==='OTA_CHECK_FAILED'?'No se pudo verificar la actualización.':'No hay una actualización compatible más reciente.');}
+   else this.message.set(x.reason==='OTA_CHECK_FAILED'?'No se pudo verificar la actualización.':'No hay una actualización firmada compatible y verificable.');}
   catch{this.message.set('No se pudo comprobar. Puedes seguir explorando sin conexión.');}finally{this.busy.set(false);}
  }
  async download(){

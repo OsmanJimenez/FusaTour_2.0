@@ -47,11 +47,11 @@ public class FusaTourOtaIntegrationTest {
             try{result=eval(scenario,js);if("true".equals(result))return;}catch(IllegalStateException ignored){}
             SystemClock.sleep(250);
         }
+        String diagnostic="";
         try{
-            System.out.println("OTA failure UI: "+eval(scenario,"document.body?.innerText?.slice(0,1800)"));
-            System.out.println("OTA failure metadata: "+eval(scenario,"JSON.stringify({origin:location.origin,hash:location.hash,marker:document.querySelector('meta[name=fusatour-ota-fixture]')?.content})"));
+            diagnostic=eval(scenario,"JSON.stringify({origin:location.origin,path:location.pathname,marker:document.querySelector('meta[name=fusatour-ota-fixture]')?.content,message:document.querySelector('[data-fusa-ota-message]')?.textContent,actions:Array.from(document.querySelectorAll('[data-fusa-ota-panel] button')).map(x=>[x.textContent.trim(),x.disabled]),body:document.body?.innerText?.slice(0,1000)})");
         }catch(Exception ignored){}
-        fail("OTA WebView condition not met: "+js+" last="+result);
+        fail("OTA WebView condition not met: "+js+" last="+result+" diagnostic="+diagnostic);
     }
     private void tap(ActivityScenario<MainActivity> scenario,String selector)throws Exception {
         String q=JSONObject.quote(selector);
@@ -67,9 +67,9 @@ public class FusaTourOtaIntegrationTest {
         try{assertTrue(inst.getUiAutomation().injectInputEvent(down,true));SystemClock.sleep(60);assertTrue(inst.getUiAutomation().injectInputEvent(up,true));}finally{down.recycle();up.recycle();}
     }
     private void openSettings(ActivityScenario<MainActivity> s)throws Exception {
-        waitFor(s,"!!document.querySelector('[data-fusa-ota-open]')");
+        waitFor(s,"!!document.querySelector('[data-fusa-ota-open]:not([disabled])')");
         if(!"true".equals(eval(s,"Boolean(document.querySelector('[data-fusa-ota-panel]'))")))tap(s,"[data-fusa-ota-open]");
-        waitFor(s,"!!document.querySelector('[data-fusa-ota-panel] [data-fusa-ota-check]')");
+        waitFor(s,"!!document.querySelector('[data-fusa-ota-panel] [data-fusa-ota-check]:not([disabled])')");
     }
     private void closeSettings(ActivityScenario<MainActivity> s)throws Exception {
         if("true".equals(eval(s,"Boolean(document.querySelector('[data-fusa-ota-panel]'))")))tap(s,"button[aria-label='Cerrar actualizaciones']");
@@ -156,25 +156,24 @@ public class FusaTourOtaIntegrationTest {
             assertFalse(expected.contains("null"));assertPreferences(s,expected);
             eval(s,"location.href='/';true");waitFor(s,"!!document.querySelector('#hero-title')");
             connectFixture(s,server);openSettings(s);
+            int initialManifests=server.manifestRequests, initialRedirects=server.redirectRequests, initialBundles=server.bundleRequests;
             server.mode=FixtureServer.Mode.TAMPER_MANIFEST;tap(s,"[data-fusa-ota-check]");
-            waitFor(s,"!!document.querySelector('[data-fusa-ota-check]:not([disabled])')&&document.querySelector('[data-fusa-ota-message]')?.textContent.includes('No se pudo verificar la actualización.')");
+            waitFor(s,"!!document.querySelector('[data-fusa-ota-check]:not([disabled])')&&document.querySelector('[data-fusa-ota-message]')?.textContent.includes('No hay una actualización firmada compatible y verificable.')&&!document.querySelector('[data-fusa-ota-download],[data-fusa-ota-activate]')");
+            assertEquals("Tampered manifest reached native transport",initialManifests+1,server.manifestRequests);
+            assertEquals("No redirect for rejected manifest",initialRedirects,server.redirectRequests);
+            assertEquals("No download for rejected manifest",initialBundles,server.bundleRequests);
             status(s);assertEquals("true",eval(s,"window.__otaStatus.revision===0&&!window.__otaStatus.pending"));
-            server.mode=FixtureServer.Mode.TAMPER_BUNDLE;tap(s,"[data-fusa-ota-check]");
-            waitFor(s,"!!document.querySelector('[data-fusa-ota-download]:not([disabled])')");tap(s,"[data-fusa-ota-download]");
-            waitFor(s,"!!document.querySelector('[data-fusa-ota-check]:not([disabled])')&&document.querySelector('[data-fusa-ota-message]')?.textContent.includes('La descarga no pudo validarse.')");
-            status(s);assertEquals("true",eval(s,"window.__otaStatus.revision===0&&!window.__otaStatus.pending"));
-            server.mode=FixtureServer.Mode.MISMATCH;tap(s,"[data-fusa-ota-check]");
-            waitFor(s,"!!document.querySelector('[data-fusa-ota-download]:not([disabled])')");tap(s,"[data-fusa-ota-download]");
-            waitFor(s,"!!document.querySelector('[data-fusa-ota-check]:not([disabled])')&&document.querySelector('[data-fusa-ota-message]')?.textContent.includes('La descarga no pudo validarse.')");
-            status(s);assertEquals("true",eval(s,"window.__otaStatus.revision===0&&!window.__otaStatus.pending"));
-            server.mode=FixtureServer.Mode.WRONG_CATALOG;tap(s,"[data-fusa-ota-check]");
-            waitFor(s,"!!document.querySelector('[data-fusa-ota-download]:not([disabled])')");tap(s,"[data-fusa-ota-download]");
-            waitFor(s,"!!document.querySelector('[data-fusa-ota-check]:not([disabled])')&&document.querySelector('[data-fusa-ota-message]')?.textContent.includes('La descarga no pudo validarse.')");
-            status(s);assertEquals("true",eval(s,"window.__otaStatus.revision===0&&!window.__otaStatus.pending"));
-            server.mode=FixtureServer.Mode.WRONG_ICON_PACK;tap(s,"[data-fusa-ota-check]");
-            waitFor(s,"!!document.querySelector('[data-fusa-ota-download]:not([disabled])')");tap(s,"[data-fusa-ota-download]");
-            waitFor(s,"!!document.querySelector('[data-fusa-ota-check]:not([disabled])')&&document.querySelector('[data-fusa-ota-message]')?.textContent.includes('La descarga no pudo validarse.')");
-            status(s);assertEquals("true",eval(s,"window.__otaStatus.revision===0&&!window.__otaStatus.pending"));
+            for(FixtureServer.Mode rejected:new FixtureServer.Mode[]{FixtureServer.Mode.TAMPER_BUNDLE,FixtureServer.Mode.MISMATCH,FixtureServer.Mode.WRONG_CATALOG,FixtureServer.Mode.WRONG_ICON_PACK}){
+                int m=server.manifestRequests, r=server.redirectRequests, b=server.bundleRequests;
+                server.mode=rejected;tap(s,"[data-fusa-ota-check]");
+                waitFor(s,"!!document.querySelector('[data-fusa-ota-download]:not([disabled])')");
+                assertEquals(rejected+" reached manifest transport",m+1,server.manifestRequests);
+                tap(s,"[data-fusa-ota-download]");
+                waitFor(s,"!!document.querySelector('[data-fusa-ota-check]:not([disabled])')&&document.querySelector('[data-fusa-ota-message]')?.textContent.includes('La descarga no pudo validarse.')&&!document.querySelector('[data-fusa-ota-download],[data-fusa-ota-activate]')");
+                assertEquals(rejected+" actual redirect",r+1,server.redirectRequests);
+                assertEquals(rejected+" actual encrypted download",b+1,server.bundleRequests);
+                status(s);assertEquals(rejected+" no staged activation/revision","true",eval(s,"window.__otaStatus.revision===0&&!window.__otaStatus.pending"));
+            }
             server.mode=FixtureServer.Mode.GOOD;tap(s,"[data-fusa-ota-check]");
             waitFor(s,"!!document.querySelector('[data-fusa-ota-download]:not([disabled])')");tap(s,"[data-fusa-ota-download]");
             waitFor(s,"!!document.querySelector('[data-fusa-ota-activate]:not([disabled])')");
