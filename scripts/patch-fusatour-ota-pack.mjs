@@ -9,7 +9,8 @@ const dir=path.resolve('node_modules/@capgo/capacitor-updater/android/src/main/j
 const rootMeta=JSON.parse(fs.readFileSync(path.resolve('node_modules/@capgo/capacitor-updater/package.json'),'utf8'));
 if(rootMeta.name!=='@capgo/capacitor-updater'||rootMeta.version!=='9.1.9')throw Error('Unexpected Capgo package');
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
-const pristine='e6acb9732aec7588efde97250896fe8bdd8757621cd79ddad05be8b9fe8e4a9d';
+const pristine='a981533e33d0b0dd41bbbcd47838177c5e77676ee1ecb77852d9949e1b175f73';
+const hardened='e6acb9732aec7588efde97250896fe8bdd8757621cd79ddad05be8b9fe8e4a9d';
 const base='b7a9f9947acdb93f9a0aa30843f72a3fcdc2dd8e2b0c7c0aa2bb84a6046779ee';
 const policyPath=path.join(dir,'FusaTourOtaPackPolicy.java'),target=path.join(dir,'CapgoUpdater.java');
 const policy=fs.readFileSync(path.join(here,'FusaTourOtaPackPolicy.java'),'utf8');
@@ -32,7 +33,7 @@ if(source.includes(after)){
  else console.log('Exact FusaTour pack policy already present');
 }else{
  if(fs.existsSync(policyPath))throw Error('Unexpected extra Capgo policy source');
- if(mode==='--restore'){if(![base,pristine].includes(hash(source)))throw Error('Capgo source drift before FusaTour sync');}
+ if(mode==='--restore'){if(![base,pristine,hardened].includes(hash(source)))throw Error('Capgo source drift before FusaTour sync');}
  else{
   if(hash(source)!==base)throw Error('Shared pinned Capgo patch missing or changed');
   fs.writeFileSync(policyPath,policy,{flag:'wx'});
