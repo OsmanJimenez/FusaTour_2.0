@@ -1,0 +1,31 @@
+# FusaTour 2.0
+
+> Guía turística digital de Fusagasugá, Cundinamarca, Colombia. Reúne destinos culturales y naturales, fotografías, recorridos panorámicos interactivos de 360°, actividades y ubicación.
+
+El catálogo documentado contiene 19 destinos, tres categorías (ecoturismo, monumentos y murales) y diez actividades. La web estática usa Angular y Atralume; sirve el contenido desde archivos locales y conserva las preferencias de lectura y tema en el navegador. No requiere cuenta para consultar destinos. Los mapas embebidos pueden depender de servicios externos. Los recorridos panorámicos admiten navegación táctil y giroscopio en dispositivos compatibles.
+
+## Explorar Fusagasugá
+
+- [Inicio](https://fusatour.osmanjimenez.dev/): introducción y descubrimiento de destinos.
+- [Categorías](https://fusatour.osmanjimenez.dev/categorias/): clasificación de atractivos turísticos.
+- [Monumentos](https://fusatour.osmanjimenez.dev/categorias/monumentos/): patrimonio conmemorativo.
+- [Murales](https://fusatour.osmanjimenez.dev/categorias/murales/): catálogo de arte mural.
+- [Ecoturismo](https://fusatour.osmanjimenez.dev/categorias/ecoturismo/): espacios y recorridos naturales.
+- [Actividades](https://fusatour.osmanjimenez.dev/actividades/): exploración por intereses como fotografía, senderismo y avistamiento de aves.
+- [Ranking](https://fusatour.osmanjimenez.dev/ranking/): selección de lugares destacados.
+
+## Fichas de destinos
+
+- [Monumento Lucho Herrera](https://fusatour.osmanjimenez.dev/blog/monumento-lucho-herrera/): ficha del monumento.
+- [Mural Floral](https://fusatour.osmanjimenez.dev/blog/mural-floral/): ficha de arte mural.
+- [Parque Natural San Rafael](https://fusatour.osmanjimenez.dev/blog/parque-natural-san-rafael/): destino de ecoturismo.
+- [Sendero ecológico al Cerro Fusacatán](https://fusatour.osmanjimenez.dev/blog/sendero-ecologico-al-cerro-fusacatan/): ficha del recorrido natural.
+
+## Documentación
+
+- [README de FusaTour 2.0](https://github.com/OsmanJimenez/FusaTour_2.0/blob/main/README.md): arquitectura estática, funciones web y variante Android de evaluación.
+- [Código fuente](https://github.com/OsmanJimenez/FusaTour_2.0): aplicación moderna, separada del proyecto Laravel original.
+
+## Optional
+
+- [FusaTour v1](https://github.com/OsmanJimenez/FusaTour): antecedente académico desarrollado con Laravel y A-Frame.
