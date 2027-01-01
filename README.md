@@ -77,6 +77,7 @@ Abre **[http://localhost:4200](http://localhost:4200)** en tu navegador.
 | --- | --- |
 | `npm start` | Inicia el servidor local de desarrollo (`ng serve`) |
 | `npm run build` | Compila el proyecto para producción |
+| `npm run test:seo` | Valida el índice llms.txt generado a partir del catálogo |
 | `npm run watch` | Compila en modo observador para desarrollo |
 | `npm test` | Ejecuta las pruebas unitarias con Vitest (`ng test`) |
 | `npm run android:sync` | Genera la variante Android local y sincroniza plugins |
@@ -101,6 +102,10 @@ FusaTour_2.0/
 ```
 
 ---
+
+## Descubrimiento y datos estructurados
+
+La compilación web genera `public/llms.txt` automáticamente desde los JSON del catálogo (categorías, actividades y fichas). El paso posterior a SSG verifica todas las rutas canónicas, igualdad de cobertura con el sitemap y que los datos estructurados corresponden a las listas y enlaces realmente renderizados. Actualiza los datos y las rutas prerenderizadas/sitemap cuando se incorpore un destino; la compilación no permite publicar enlaces a fichas inexistentes. No se añaden reseñas, valoraciones agregadas, horarios ni otros datos sin respaldo.
 
 ## Despliegue
 

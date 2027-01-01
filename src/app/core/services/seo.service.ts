@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { Catalogue, Category, Destination, Tag } from '../models/catalogue';
 import { slugify } from '../utils/slugify';
+import { buildStructuredData, FUSATOUR_ORIGIN } from '../utils/structured-data';
 
 @Injectable({ providedIn: 'root' })
 export class SeoService {
@@ -11,7 +12,7 @@ export class SeoService {
   private readonly meta = inject(Meta);
 
   update(path: string, catalogue: Catalogue | null): void {
-    const parts = path.split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
+    const parts = path.split(/[?#]/)[0].split('/').filter(Boolean).map(decodeURIComponent);
     const route = parts[0] ?? '';
     const destination = route === 'blog' && parts[1]
       ? catalogue?.destinations.find((item) => item.slug === parts[1])
@@ -25,7 +26,7 @@ export class SeoService {
 
     const normalizedPath = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
     const canonicalPath = normalizedPath === '/descubrir' ? '/ranking' : normalizedPath;
-    const url = `https://fusatour.osmanjimenez.dev${canonicalPath === '/' ? '/' : canonicalPath + '/'}`;
+    const url = `${FUSATOUR_ORIGIN}${canonicalPath === '/' ? '/' : canonicalPath + '/'}`;
     const seo = this.resolveCopy(destination, category, tag, canonicalPath);
     const image = destination?.coverImage
       ? `https://fusatour.osmanjimenez.dev/images/${encodeURIComponent(destination.coverImage)}`
@@ -44,7 +45,9 @@ export class SeoService {
     const canonical = this.document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     canonical?.setAttribute('href', url);
     this.document.querySelectorAll('link[hreflang]').forEach((link) => link.setAttribute('href', url));
-    this.setStructuredData(destination, url, seo.description, image);
+    this.setStructuredData(buildStructuredData({
+      canonicalPath, url, description: seo.description, image, catalogue, destination, category, tag,
+    }));
   }
 
   private resolveCopy(
@@ -98,12 +101,7 @@ export class SeoService {
     };
   }
 
-  private setStructuredData(
-    destination: Destination | undefined,
-    url: string,
-    description: string,
-    image: string,
-  ): void {
+  private setStructuredData(data: Record<string, unknown>): void {
     const id = 'fusatour-structured-data';
     let script = this.document.getElementById(id) as HTMLScriptElement | null;
     if (!script) {
@@ -112,25 +110,7 @@ export class SeoService {
       script.type = 'application/ld+json';
       this.document.head.appendChild(script);
     }
-    script.textContent = JSON.stringify(
-      destination
-        ? {
-            '@context': 'https://schema.org',
-            '@type': 'TouristAttraction',
-            name: destination.title,
-            description,
-            image,
-            url,
-            address: { '@type': 'PostalAddress', addressLocality: 'Fusagasugá', addressCountry: 'CO' },
-          }
-        : {
-            '@context': 'https://schema.org',
-            '@type': 'WebSite',
-            name: 'FusaTour',
-            url,
-            inLanguage: 'es-CO',
-            description,
-          },
-    );
+    // Also safe when serialized into the SSG HTML script element.
+    script.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
   }
 }

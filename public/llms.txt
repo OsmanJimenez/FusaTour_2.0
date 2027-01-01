@@ -2,24 +2,58 @@
 
 > Guía turística digital de Fusagasugá, Cundinamarca, Colombia. Reúne destinos culturales y naturales, fotografías, recorridos panorámicos interactivos de 360°, actividades y ubicación.
 
-El catálogo documentado contiene 19 destinos, tres categorías (ecoturismo, monumentos y murales) y diez actividades. La web estática usa Angular y Atralume; sirve el contenido desde archivos locales y conserva las preferencias de lectura y tema en el navegador. No requiere cuenta para consultar destinos. Los mapas embebidos pueden depender de servicios externos. Los recorridos panorámicos admiten navegación táctil y giroscopio en dispositivos compatibles.
+El catálogo actual contiene 19 destinos, 3 categorías y 10 actividades. La web estática usa Angular y Atralume; sirve el contenido desde archivos locales y conserva las preferencias de lectura y tema en el navegador. No requiere cuenta para consultar destinos. Los mapas embebidos pueden depender de servicios externos. Los recorridos panorámicos admiten navegación táctil y giroscopio en dispositivos compatibles.
 
 ## Explorar Fusagasugá
 
-- [Inicio](https://fusatour.osmanjimenez.dev/): introducción y descubrimiento de destinos.
-- [Categorías](https://fusatour.osmanjimenez.dev/categorias/): clasificación de atractivos turísticos.
-- [Monumentos](https://fusatour.osmanjimenez.dev/categorias/monumentos/): patrimonio conmemorativo.
-- [Murales](https://fusatour.osmanjimenez.dev/categorias/murales/): catálogo de arte mural.
-- [Ecoturismo](https://fusatour.osmanjimenez.dev/categorias/ecoturismo/): espacios y recorridos naturales.
-- [Actividades](https://fusatour.osmanjimenez.dev/actividades/): exploración por intereses como fotografía, senderismo y avistamiento de aves.
-- [Ranking](https://fusatour.osmanjimenez.dev/ranking/): selección de lugares destacados.
+- [Inicio](https://fusatour.osmanjimenez.dev/): Introducción y descubrimiento de destinos.
+- [Categorías](https://fusatour.osmanjimenez.dev/categorias/): Clasificación de atractivos turísticos.
+- [EcoTurismo](https://fusatour.osmanjimenez.dev/categorias/ecoturismo/): 2 destinos en esta categoría del catálogo.
+- [Monumentos](https://fusatour.osmanjimenez.dev/categorias/monumentos/): 7 destinos en esta categoría del catálogo.
+- [Murales](https://fusatour.osmanjimenez.dev/categorias/murales/): 10 destinos en esta categoría del catálogo.
+- [Actividades](https://fusatour.osmanjimenez.dev/actividades/): Exploración de destinos por intereses.
+- [Ranking](https://fusatour.osmanjimenez.dev/ranking/): Listado de destinos ordenado por la valoración registrada en el catálogo.
 
-## Fichas de destinos
+## Actividades del catálogo
 
-- [Monumento Lucho Herrera](https://fusatour.osmanjimenez.dev/blog/monumento-lucho-herrera/): ficha del monumento.
-- [Mural Floral](https://fusatour.osmanjimenez.dev/blog/mural-floral/): ficha de arte mural.
-- [Parque Natural San Rafael](https://fusatour.osmanjimenez.dev/blog/parque-natural-san-rafael/): destino de ecoturismo.
-- [Sendero ecológico al Cerro Fusacatán](https://fusatour.osmanjimenez.dev/blog/sendero-ecologico-al-cerro-fusacatan/): ficha del recorrido natural.
+- [Arte](https://fusatour.osmanjimenez.dev/actividades/arte/): 10 destinos asociados a esta actividad.
+- [Avistamiento de Aves](https://fusatour.osmanjimenez.dev/actividades/avistamiento-de-aves/): 2 destinos asociados a esta actividad.
+- [Caminata](https://fusatour.osmanjimenez.dev/actividades/caminata/): 4 destinos asociados a esta actividad.
+- [Ciclopaseo](https://fusatour.osmanjimenez.dev/actividades/ciclopaseo/): 2 destinos asociados a esta actividad.
+- [Educación Ambiental](https://fusatour.osmanjimenez.dev/actividades/educacion-ambiental/): 1 destino asociado a esta actividad.
+- [Escalada](https://fusatour.osmanjimenez.dev/actividades/escalada/): 1 destino asociado a esta actividad.
+- [Fauna](https://fusatour.osmanjimenez.dev/actividades/fauna/): 2 destinos asociados a esta actividad.
+- [Flora](https://fusatour.osmanjimenez.dev/actividades/flora/): 2 destinos asociados a esta actividad.
+- [Fotografia](https://fusatour.osmanjimenez.dev/actividades/fotografia/): 19 destinos asociados a esta actividad.
+- [Senderismo](https://fusatour.osmanjimenez.dev/actividades/senderismo/): 1 destino asociado a esta actividad.
+
+## Fichas de EcoTurismo
+
+- [Parque Natural San Rafael](https://fusatour.osmanjimenez.dev/blog/parque-natural-san-rafael/): El parque natural San Rafael establecido como reserva ecológica el 28 de mayo del 2004 por acuerdo municipal, se encuentra ubicada entre el corregimiento de la Aguadita y la vereda San Rafael, cuenta con atractivos naturales como su riqueza hídrica, paisajística y floral.
+- [Sendero ecológico al Cerro Fusacatan](https://fusatour.osmanjimenez.dev/blog/sendero-ecologico-al-cerro-fusacatan/): El cerro Fusacatan cuenta con diversas estructuras montañosas y de vegetación de gran importancia para el municipio, por el cual circulan 5 quebradas y afluyentes hídricos que lo convierten en un recurso vital para la preservación de fauna y flora en la región.
+
+## Fichas de Monumentos
+
+- [Monumento Lucho Herrera](https://fusatour.osmanjimenez.dev/blog/monumento-lucho-herrera/): El monumento lucho herrera es una estatua construida para conmemorar la hazaña deportiva realizada por el ciclista fusagasugueño Luis Alberto Herrera Herrera en la Vuelta España de 1987.
+- [Monumento Jardinera](https://fusatour.osmanjimenez.dev/blog/monumento-jardinera/): Esta escultura representa a la mujer floricultura y campesina de Fusagasugá, está ubicada en la Cra.9 #10-1 junto a la plaza principal de mercado desde el año 2003.
+- [Monumento Indio Sutagao](https://fusatour.osmanjimenez.dev/blog/monumento-indio-sutagao/): Representación insignia de Fusagasugá, este monumento es el homenaje a los primeros ancestros que habitaron la ciudad, el majestuoso Indio Sutagao fue elaborado en el año de 1994.
+- [Monumento Rumba Criolla](https://fusatour.osmanjimenez.dev/blog/monumento-rumba-criolla/): Elaborado en el año 2011, esta escultura enaltece el popular festival de la Rumba Criolla Fusagasugueña, que es llevado cada año en la ciudad.
+- [Monumento Emilio Sierra](https://fusatour.osmanjimenez.dev/blog/monumento-emilio-sierra/): Emilio Sierra Baqueo nació en Fusagasugá el 15 de septiembre de 1891, sus mambos, merecumbés y uno que otro porro, lo hicieron inmortal, pero no tanto como lo hizo el ritmo que Sierra creó: La Rumba Criolla.
+- [Monumento Jorge Eliecer Gaitán](https://fusatour.osmanjimenez.dev/blog/monumento-jorge-eliecer-gaitan/): “Yo no soy un hombre, soy un pueblo y el pueblo es mayor que sus dirigentes”.(Jorge Eliecer Gaitán)
+- [Monumento Manuel Humberto Cárdenas Vélez](https://fusatour.osmanjimenez.dev/blog/monumento-manuel-humberto-cardenas-velez/): Fusagasugá para todos: A ustedes mis agradecimientos por haberme aguantado tanto tiempo en la Alcaldía y quiero manifestarles que sin ustedes no habría sido posible llevar a cabo el plan de gobierno.(Manuel Humberto Cárdenas Vélez)
+
+## Fichas de Murales
+
+- [Mural Floral](https://fusatour.osmanjimenez.dev/blog/mural-floral/): El mural floral es una representación artística que enaltece los atributos florales que contiene la ciudad de Fusagasugá se encuentra ubicado en la Cl 6 #624 junto a la alcaldía municipal.
+- [Mural Energía](https://fusatour.osmanjimenez.dev/blog/mural-energia/): Ubicado en la Cl6 #624 junto a la alcaldía municipal el mural energía es una representación de la cultura juvenil y vivaz que identifica a su población.
+- [Mural Paramo](https://fusatour.osmanjimenez.dev/blog/mural-paramo/): Una expresión artística para enaltecer la fauna y flora que habita en el páramo de Sumapaz.
+- [Mural Belleza](https://fusatour.osmanjimenez.dev/blog/mural-belleza/): Mural representativo que busca honrar la belleza de la mujer fusagasugueña.
+- [Mural Multicolor](https://fusatour.osmanjimenez.dev/blog/mural-multicolor/): Trasmitir un mundo diverso y nuevo, donde posiblemente su autor SUKU quiso exponer algunos de sus pensamientos contemporáneos.
+- [Mural Cool](https://fusatour.osmanjimenez.dev/blog/mural-cool/): Inspirado en el arte urbano y en la cultura callejera el artista AVLN nos presenta su obra artística.
+- [Mural Noche](https://fusatour.osmanjimenez.dev/blog/mural-noche/): Ubicado en la Cl. 9 #11 junto al tradicional Puente del Águila, esta obra de arte transmite la belleza de la mujer fusagasugueña.
+- [Mural Sueña](https://fusatour.osmanjimenez.dev/blog/mural-suena/): Este mural presenta un mundo divergente, realmente sacada de un cuento de hadas.
+- [Mural Raíces](https://fusatour.osmanjimenez.dev/blog/mural-raices/): Inspirado en la tradición de los ancestros Sutagaos, los cuales fueron los primeros habitantes de la ciudad de Fusagasugá.
+- [Mural Salvaje](https://fusatour.osmanjimenez.dev/blog/mural-salvaje/): Como muestra de la riqueza natural que enorgullece a la región andina, este mural representa la fauna y flora que cubre gran parte de la región del Sumapaz.
 
 ## Documentación
 
