@@ -4,10 +4,12 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "prebuild": "node scripts/generate-llms.mjs",
     "build": "ng build",
-    "postbuild": "node scripts/stamp-sitemap.mjs",
+    "postbuild": "node scripts/stamp-sitemap.mjs && node scripts/verify-seo-output.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:seo": "node --test scripts/generate-llms.test.mjs",
     "build:android": "ng run fusatour:native:production && node scripts/prepare-native-media.mjs && node scripts/check-fusa-ota-budget.mjs",
     "android:sync": "npm run build:android && node scripts/materialize-ota-runtime.mjs && cap sync android && node scripts/patch-fusatour-capacitor-media.mjs && node scripts/patch-ota-runtime.mjs",
     "android:apk": "npm run android:sync && node scripts/android-gradle.mjs assembleDebug",
